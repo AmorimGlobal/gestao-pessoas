@@ -46,7 +46,9 @@
     lideranca: "Liderança", coordenacao: "Coordenação", rh: "RH", ceo: "CEO", membro: "Membro",
   };
   // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, a Revisão de Progresso (05/11/2026) e o Perfil
-  const ROTAS_MEMBRO = ["ferias", "revisao", "perfil", "config"];
+  const ROTAS_MEMBRO = ["ferias", "revisao", "politicas", "perfil", "config"];
+  // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
+  const ROTAS_CEO = ["inicio", "painel", "politicas"];
   function visoesDisponiveis(p) {
     const v = [];
     if (p.coordenacao) v.push("coordenacao");
@@ -338,7 +340,9 @@
     const r = estado.rota.nome;
     const item = (rota, ic, rotulo, contador, dica) => '<a href="#/' + rota + '" class="' + (r === rota ? "ativo" : "") + '">' + icone(ic, 17) + "<span>" + rotulo + "</span>" +
       (contador ? '<span class="contador' + (dica ? " novo" : "") + '" title="' + esc(dica || "Pendências atrasadas") + '">' + contador + "</span>" : "") + "</a>";
-    if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral");
+    // Políticas internas (27/11/2026): a base de conhecimento do Bitrix como categoria do app, para todo mundo
+    const itemPoliticas = item("politicas", "politicas", "Políticas internas");
+    if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral") + itemPoliticas;
     // Férias e ausências: sem contador, porque o pedido e a decisão ficam no e-mail (04/11/2026)
     // Férias e ausências: o número é o que espera esta pessoa (o RH analisa; a liderança confirma), desde 05/11/2026
     const F = GP.ferias;
@@ -354,7 +358,7 @@
       if (estado.visao === "rh") naRevisao += (estado.ctx.registros.revAvaliacoes || []).filter((a) => String(a.cicloId) === String(cicloRev.id) && a.estagio === "ENVIADA").length;
     }
     const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você");
-    if (estado.visao === "membro") return itemFerias + itemRevisao + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
+    if (estado.visao === "membro") return itemFerias + itemRevisao + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
     const atrasadas = dom.pendenciasDe(estado.ctx, minhaEquipe(), { uid: estado.eu.id }).filter((p) => p.atrasado).length;
     const links = (estado.config && estado.config.links) || {};
     // Alerta vermelho nos módulos em que o RH recebe demandas novas (reunião de 29/10/2026)
@@ -364,7 +368,7 @@
       '<div class="grupo">Módulos</div>' + item("recrutamento", "recrutamento", "Recrutamento", dem.recrutamento, novas) + item("onboarding", "onboarding", "Onboarding") +
       item("rotinas", "rotinas", "Feedbacks") + (dom.DESEMPENHO_ATIVO ? item("desempenho", "desempenho", "Desempenho") : "") + itemRevisao + item("offboarding", "offboarding", "Offboarding", dem.offboarding, novas) +
       itemFerias +
-      '<div class="grupo">Para consultar</div>' +
+      '<div class="grupo">Para consultar</div>' + itemPoliticas +
       (links.manual ? '<a href="' + esc(links.manual) + '" target="_blank" rel="noopener">' + icone("manual", 17) + "<span>Manual da liderança</span></a>" : "") +
       item("perfil", "perfil", "Perfil");
     if (estado.eu.admin) h += item("config", "config", "Configuração");
@@ -538,7 +542,7 @@
       return;
     }
     estado.rota = lerRota();
-    if (estado.visao === "ceo" && ["inicio", "painel"].indexOf(estado.rota.nome) < 0) estado.rota = { nome: "painel", partes: [] };
+    if (estado.visao === "ceo" && ROTAS_CEO.indexOf(estado.rota.nome) < 0) estado.rota = { nome: "painel", partes: [] };
     if (estado.visao === "membro" && ROTAS_MEMBRO.indexOf(estado.rota.nome) < 0) estado.rota = { nome: "ferias", partes: [] };
     const fn = rotas[estado.rota.nome] || rotas.inicio;
     let html;

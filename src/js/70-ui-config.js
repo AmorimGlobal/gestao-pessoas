@@ -86,6 +86,11 @@
       c.campo({ nome: "niveis", rotulo: "Níveis da Arquitetura de Cargos", tipo: "textoLongo", valor: (cfg.niveis || []).join("\n"), linhas: 5, ajuda: "Um nível por linha, do primeiro ao último. Usados no O2O (próximo nível) e no card do membro." }) +
       '<div class="linha-campos">' + c.campo({ nome: "feriadosSP", rotulo: "Feriados de São Paulo (estado e cidade)", tipo: "textoLongo", valor: linhasFeriados(fl.SP), linhas: 6, ajuda: "Um por linha: AAAA-MM-DD Nome. O RH atualiza todo dezembro." }) +
       c.campo({ nome: "feriadosBA", rotulo: "Feriados de Salvador (estado e cidade)", tipo: "textoLongo", valor: linhasFeriados(fl.BA), linhas: 6, ajuda: "Os nacionais vêm do Bitrix e não entram aqui." }) + "</div>" +
+      // Políticas internas (27/11/2026): a lista da base de conhecimento do Bitrix, que todo mundo vê no menu. Fica aqui, e não
+      // no código, porque o repositório é público e um link do Drive abre para quem tiver o endereço.
+      '<div class="grupo-form"><div class="rotulo-grupo">Políticas internas</div>' +
+      c.campo({ nome: "politicas", rotulo: "Lista da categoria Políticas internas", tipo: "textoLongo", valor: GP.politicas.paraTexto(GP.politicas.daConfig(cfg)), linhas: 10, opcional: true,
+        ajuda: "Uma linha por item: Categoria | Título | link. Uma linha começando com # abre um grupo (ex.: # Documentos disponíveis). Os arquivos do Google Drive abrem dentro do app; " + GP.politicas.ROTA_FERIAS + " abre a política de férias do app." }) + "</div>" +
       '<div class="grupo-form"><div class="rotulo-grupo">Links</div>' + LINKS.map((l) => c.campo({ nome: "link_" + l[0], rotulo: l[1], valor: (cfg.links || {})[l[0]], ajuda: l[2], opcional: true, placeholder: "https://" })).join("") + "</div>" +
       '<div class="grupo-form"><div class="rotulo-grupo">Parâmetros</div><div class="linha-campos">' +
       c.campo({ nome: "carencia1a1", rotulo: "Dias para agendar o O2O antes do vermelho", tipo: "numero", valor: (cfg.parametros || {}).carencia1a1 || 7 }) +
@@ -285,6 +290,7 @@
     cfg.recrutamento = { categoria: Number(d.categoriaVagas) || 77, responsavel: String(d.respVagas || "") };
     cfg.offboarding = { categoria: Number(d.categoriaOffboarding) || 79, responsavel: String(d.respOffboarding || "") };
     cfg.competencias = lerCompetencias(d.competencias);
+    cfg.politicas = GP.politicas.lerLista(d.politicas);
     gravarConfig(cfg, el, "Cadastros salvos. Recarregue o app para aplicar os funis.");
   };
   ui.acoes["adicionar-papel"] = async function (el) {

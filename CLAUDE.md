@@ -69,6 +69,8 @@ src/js/56-semanal.js  revisões semanais do WhatsApp: quem é quem (telefone, no
 src/js/57-revisao-matriz.js  GERADO por tools/revisao-matriz.js a partir do protótipo do RH: 40 cargos (KPIs e competências) e o glossário. Não edite à mão; não leia inteiro (179 KB)  [Node + navegador]
 src/js/58-revisao.js  Revisão de Progresso: ciclo e regras, quem participa, o que falta no formulário, mínimo das competências, ajustes, quem avalia quem na 360°, relatório com os mínimos, avisos do sino  [Node + navegador]
 src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (com a entrega por anexo, 23/11/2026), abertura do ciclo, revisão de um membro (avaliação, calibração, devolutiva), autoavaliação, 360°, retornos, relatório 360°, matrizes, formulários (só leitura)
+src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista/paraTexto) e como cada link abre (comoAbre)  [Node + navegador]
+src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
 lib/revisao360.js     a 360° no servidor: confere ciclo, liberação, relação e escala, e grava pelo webhook sem autor
 lib/ferias-equipe.js  as datas de férias reservadas pela equipe de quem pede, sem nomes (a regra "quem pediu primeiro fica com a data")
 lib/perfil-membro.js  os próprios feedbacks SCI e o próprio alinhamento semanal, para o Perfil (api/membro.js, o: "perfil")
@@ -88,7 +90,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 208 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 212 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -204,6 +206,10 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **O2O:** abre sozinho na janela do trimestre (`dom.janelaO2O`: primeiro dia útil + 14 dias). "Registrar O2O" cria o item quando o RH não criou.
   - **Outros:** "desligamento" virou "encerramento" no Offboarding. A pausa contratual saiu de Férias e ausências. No guia da Revisão, "Comportamento" virou "Competência" nos níveis, e saiu a frase do PDI e da ciência.
   - **Falta no portal:** um administrador roda "Criar ou completar a estrutura", que cria os 4 campos novos.
+- **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"):**
+  - **O que é:** a base de conhecimento "Políticas Internas" do Bitrix (site 35, `/knowledge/politicasinternas/`) como item do menu para todas as visões, inclusive membro e CEO (`ROTAS_MEMBRO`, `ROTAS_CEO`). A base exige o login do Bitrix e manda `x-frame-options: SAMEORIGIN`, então não dá para embutir; o conteúdo dela é um bloco HTML com links para PDFs no Google Drive e para o formulário de tickets (`*.bitrix24.site`).
+  - **A lista fica em `gp_config.politicas`** (Configuração → Cadastros → Políticas internas, uma linha por item: `Categoria | Título | link`, `# Grupo` abre um grupo), **nunca no código**: o repositório é público e o link do Drive abre para quem tiver o endereço.
+  - **Como abre** (`GP.politicas.comoAbre`): Drive e Docs pela pré-visualização (`/preview`) dentro do app, `bitrix24.site` embutido, o resto em outra aba. `#/politicas/app/ferias` mostra a política de férias do próprio app (o PDF da base é restrito no Drive).
 - **25/11/2026, texto novo do RH para as férias e o formulário (docs seção 11, item 9):**
   - **Fluxo:** as férias nascem em "Aguardando a liderança" (`F.estagioInicial`). Sem liderança direta, vão ao RH. `F.semRH` marca o pedido que foi direto, e `prazoLideranca` conta do pedido. O day off segue RH → liderança, com o e-mail; as férias não têm mais o e-mail.
   - **Períodos de PJ e associação:** só numa segunda-feira (`proximaSegunda`, `liberacao().primeiraSegunda`).
