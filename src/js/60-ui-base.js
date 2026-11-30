@@ -46,7 +46,7 @@
     lideranca: "Liderança", coordenacao: "Coordenação", rh: "RH", ceo: "CEO", membro: "Membro",
   };
   // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, a Revisão de Progresso (05/11/2026) e o Perfil
-  const ROTAS_MEMBRO = ["ferias", "revisao", "politicas", "perfil", "config"];
+  const ROTAS_MEMBRO = ["ferias", "revisao", "relatorio", "politicas", "perfil", "config"];
   // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
   const ROTAS_CEO = ["inicio", "painel", "politicas"];
   function visoesDisponiveis(p) {
@@ -357,7 +357,9 @@
       if (!(RV.silencioso && RV.silencioso(cicloRev))) naRevisao = RV.equipeNoCiclo(estado.ctx, estado.eu.id, cicloRev).filter((m) => { const a = RV.avaliacaoDo(estado.ctx, m.id, cicloRev); return !a || a.estagio === "NEW" || a.estagio === "CALIBRADA"; }).length;
       if (estado.visao === "rh") naRevisao += (estado.ctx.registros.revAvaliacoes || []).filter((a) => String(a.cicloId) === String(cicloRev.id) && a.estagio === "ENVIADA").length;
     }
-    const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você");
+    // Relatório do trimestre (30/11/2026): só no 4º trimestre de 2026; o RH vê os recebidos um mês a mais
+    const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você") +
+      (GP.relatorio && GP.relatorio.visivel(estado.ctx.hoje, estado.visao === "rh") ? item("relatorio", "clipe", "Relatório do trimestre") : "");
     if (estado.visao === "membro") return itemFerias + itemRevisao + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
     const atrasadas = dom.pendenciasDe(estado.ctx, minhaEquipe(), { uid: estado.eu.id }).filter((p) => p.atrasado).length;
     const links = (estado.config && estado.config.links) || {};

@@ -641,6 +641,25 @@
         const ctx = D.indexar({ hoje, eu: { id: euId }, config: d.config, usuarios: d.usuarios, departamentos: d.departamentos, registros: d.registros });
         return FE.reservasDaEquipe(ctx, euId).filter((r) => r.fim >= hoje).map((r) => Object.assign({ inicio: r.inicio, fim: r.fim, situacao: r.situacao }, r.bloqueio ? { bloqueio: true } : {}));
       },
+      /** Relatório do trimestre: as mesmas conferências de lib/relatorio-trimestre.js; o item fica com o RH (Helena) */
+      relatorioTrimestre: async function (anexos) {
+        await atraso();
+        const RT = (typeof window !== "undefined" && window.GP && window.GP.relatorio) || require("./59-relatorio.js");
+        const RV = (typeof window !== "undefined" && window.GP && window.GP.revisao) || require("./58-revisao.js");
+        const D = (typeof window !== "undefined" && window.GP && window.GP.dominio) || require("./50-dominio.js");
+        const m = D.membrosAtivos(d.registros.membros || []).find((x) => String(x.responsavel) === String(euId));
+        if (!m) throw { descricao: "o seu cadastro em Membros não foi encontrado (avise o RH)" };
+        const lista = d.registros.revAutoavaliacoes = d.registros.revAutoavaliacoes || [];
+        if (Array.isArray(anexos) && anexos.length) {
+          if (!RT.aberto(hoje)) throw { descricao: "o envio do relatório do trimestre foi até 31/12/2026" };
+          const ca = RV.conferirAnexos(anexos);
+          if (!ca.ok) throw { descricao: ca.erros.join("; ") };
+          const u = (d.usuarios || []).find((x) => String(x.id) === String(euId)) || {};
+          lista.push({ id: String(++seq), titulo: RT.titulo(u.nome), responsavel: "6", membroId: m.id, cicloId: RT.RELATORIO.id, estagio: "SUCCESS",
+            enviadaEm: hoje + "T" + new Date().toTimeString().slice(0, 8) + "-03:00", anexos: anexos.map((a) => ({ nome: a[0] })), criadoEm: hoje });
+        }
+        return { envios: RT.enviosDe(lista, m.id).map(RT.resumo), aberto: RT.aberto(hoje), ate: RT.RELATORIO.ate };
+      },
       /** Revisão de Progresso: as mesmas conferências de api/revisao360.js, e a resposta entra sem autor */
       enviar360: async function (dados) {
         await atraso();

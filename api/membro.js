@@ -2,6 +2,8 @@
 //  - "ferias-equipe" (padrão): as datas de férias já reservadas por quem tem a mesma liderança direta, sem nomes
 //    (lib/ferias-equipe.js). O formulário de férias usa para bloquear as datas ocupadas (protótipo do RH, 06/11/2026).
 //  - "perfil": os feedbacks SCI e o alinhamento semanal da própria pessoa, para o Perfil (lib/perfil-membro.js, 18/11/2026).
+//  - "relatorio": o relatório do trimestre (só no 4º trimestre de 2026): com "anexos", grava o arquivo para o RH; sem,
+//    devolve os envios da pessoa (lib/relatorio-trimestre.js, 30/11/2026).
 // Era api/ferias-equipe.js; virou uma função só para o app continuar abaixo do limite de 12 funções do plano Hobby.
 //
 // O app chama com POST { auth: <token da sessão do Bitrix (BX24.getAuth)>, o }. O token só diz quem pede.
@@ -11,6 +13,7 @@
 const { criarChamadaWebhook, lerCorpo, usuarioDoToken } = require("../lib/bitrix-servidor.js");
 const { reservasParaPessoa } = require("../lib/ferias-equipe.js");
 const { perfilDoMembro } = require("../lib/perfil-membro.js");
+const { relatorioDoMembro } = require("../lib/relatorio-trimestre.js");
 
 function responder(res, status, corpo) {
   res.statusCode = status;
@@ -38,6 +41,10 @@ module.exports = async function handler(req, res, injetado) {
     if (corpo.o === "perfil") {
       const r = await perfilDoMembro({ chamar, uid });
       return responder(res, r.status, r.ok ? { ok: true, feedbacks: r.feedbacks, semanal: r.semanal, existe: r.existe } : { ok: false, erro: r.erro });
+    }
+    if (corpo.o === "relatorio") {
+      const r = await relatorioDoMembro({ chamar, env, uid, anexos: corpo.anexos, agora: inj.agora });
+      return responder(res, r.status, r.ok ? { ok: true, envios: r.envios, aberto: r.aberto, ate: r.ate } : { ok: false, erro: r.erro });
     }
     const r = await reservasParaPessoa({ chamar, uid, agora: inj.agora });
     return responder(res, r.status, r.ok ? { ok: true, reservas: r.reservas } : { ok: false, erro: r.erro });

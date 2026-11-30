@@ -70,6 +70,9 @@ src/js/57-revisao-matriz.js  GERADO por tools/revisao-matriz.js a partir do prot
 src/js/58-revisao.js  Revisão de Progresso: ciclo e regras, quem participa, o que falta no formulário, mínimo das competências, ajustes, quem avalia quem na 360°, relatório com os mínimos, avisos do sino  [Node + navegador]
 src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (com a entrega por anexo, 23/11/2026), abertura do ciclo, revisão de um membro (avaliação, calibração, devolutiva), autoavaliação, 360°, retornos, relatório 360°, matrizes, formulários (só leitura)
 src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista/paraTexto) e como cada link abre (comoAbre)  [Node + navegador]
+src/js/59-relatorio.js  Relatório do trimestre (só no 4º tri de 2026): o prazo, quais itens são relatório e o que volta ao membro  [Node + navegador]
+lib/relatorio-trimestre.js o envio do relatório no servidor (api/membro.js, o: "relatorio"): grava pelo webhook e avisa o RH
+src/js/69-ui-relatorio.js tela do Relatório do trimestre (#/relatorio): o envio do membro e, para o RH, quem enviou e quem falta
 src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
 lib/revisao360.js     a 360° no servidor: confere ciclo, liberação, relação e escala, e grava pelo webhook sem autor
 lib/ferias-equipe.js  as datas de férias reservadas pela equipe de quem pede, sem nomes (a regra "quem pediu primeiro fica com a data")
@@ -90,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 212 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 217 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -206,6 +209,11 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **O2O:** abre sozinho na janela do trimestre (`dom.janelaO2O`: primeiro dia útil + 14 dias). "Registrar O2O" cria o item quando o RH não criou.
   - **Outros:** "desligamento" virou "encerramento" no Offboarding. A pausa contratual saiu de Férias e ausências. No guia da Revisão, "Comportamento" virou "Competência" nos níveis, e saiu a frase do PDI e da ciência.
   - **Falta no portal:** um administrador roda "Criar ou completar a estrutura", que cria os 4 campos novos.
+- **30/11/2026, Relatório do trimestre (só no 4º trimestre de 2026):** o RH adiou a Revisão de Progresso pelo app e mandou a cada membro um documento para preencher. No app, `#/relatorio` (menu para todos menos a CEO, até 31/12/2026; o RH vê os recebidos até 31/01/2027, `RT.visivel`):
+  - **Envio:** pelo servidor (`api/membro.js`, `o: "relatorio"`, `lib/relatorio-trimestre.js`), que grava pelo webhook na tabela "Revisão · Autoavaliações", filho do item do membro em Membros, com `cicloId = "relatorio-2026-t4"` e o RH (`GP_AVISAR_IDS`) como responsável. Cada envio é um item novo (versão nova não apaga a anterior). O RH recebe aviso no Bitrix com o link do card. A liderança não recebe.
+  - **Ao membro** volta só a data e a quantidade de arquivos (`RT.resumo`): o endereço do arquivo leva o token do webhook.
+  - **O RH** vê quem enviou e quem falta (lê a tabela pelo próprio login) e abre o card do Bitrix para baixar. Quem filtra itens dessa tabela pelo ciclo da Revisão não pega os relatórios (`RT.ehRelatorio`).
+  - **Para tirar depois do trimestre:** `59-relatorio.js`, `69-ui-relatorio.js`, `lib/relatorio-trimestre.js`, o ramo `relatorio` de `api/membro.js`, o item do menu e `relatorio` em `ROTAS_MEMBRO`, o link `modeloRelatorio` da Configuração e `test/relatorio.test.js`.
 - **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"):**
   - **O que é:** a base de conhecimento "Políticas Internas" do Bitrix (site 35, `/knowledge/politicasinternas/`) como item do menu para todas as visões, inclusive membro e CEO (`ROTAS_MEMBRO`, `ROTAS_CEO`). A base exige o login do Bitrix e manda `x-frame-options: SAMEORIGIN`, então não dá para embutir; o conteúdo dela é um bloco HTML com links para PDFs no Google Drive e para o formulário de tickets (`*.bitrix24.site`).
   - **A lista fica em `gp_config.politicas`** (Configuração → Cadastros → Políticas internas, uma linha por item: `Categoria | Título | link`, `# Grupo` abre um grupo), **nunca no código**: o repositório é público e o link do Drive abre para quem tiver o endereço.

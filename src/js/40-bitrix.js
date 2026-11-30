@@ -468,6 +468,18 @@
         if (!r.ok || !j.ok) throw new Error(j.erro || "o servidor respondeu " + r.status);
         return { feedbacks: j.feedbacks || [], semanal: j.semanal || [], existe: j.existe || {} };
       },
+      /** Relatório do trimestre (30/11/2026, só no 4º trimestre de 2026): com anexos ([[nome, base64]]), o servidor grava o
+          arquivo para o RH pelo webhook; sem, devolve os envios da pessoa. -> {envios: [{id, enviadoEm, arquivos}], aberto, ate} */
+      relatorioTrimestre: async function (anexos) {
+        const auth = BX24.getAuth ? BX24.getAuth() : null;
+        if (!auth || !auth.access_token) throw new Error("o Bitrix não entregou o token de acesso desta sessão");
+        const r = await fetch("/api/membro", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auth: auth.access_token, o: "relatorio", anexos: anexos || undefined }) });
+        const j = await r.json().catch(function () { return {}; });
+        if (r.status === 413) throw new Error("o arquivo é grande demais para o envio: salve em PDF ou reduza as imagens (até 3 MB)");
+        if (!r.ok || !j.ok) throw new Error(j.erro || "o servidor respondeu " + r.status);
+        return { envios: j.envios || [], aberto: !!j.aberto, ate: j.ate || "" };
+      },
       /** Revisão de Progresso: a resposta 360° vai para o servidor (api/revisao360.js), que grava pelo webhook, sem
           ligar a quem respondeu. O navegador nunca grava na tabela das respostas. */
       enviar360: async function (dados) {
