@@ -93,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 220 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 221 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -217,7 +217,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
 - **30/11/2026, Relatório do trimestre (só no 4º trimestre de 2026):** o RH adiou a Revisão de Progresso pelo app e mandou a cada membro um documento para preencher. No app, `#/relatorio` (menu para todos menos a CEO, até 31/12/2026; o RH vê os recebidos até 31/01/2027, `RT.visivel`):
   - **Envio:** pelo servidor (`api/membro.js`, `o: "relatorio"`, `lib/relatorio-trimestre.js`), que grava pelo webhook na tabela "Revisão · Autoavaliações", filho do item do membro em Membros, com `cicloId = "relatorio-2026-t4"` e o RH (`GP_AVISAR_IDS`) como responsável. Cada envio é um item novo (versão nova não apaga a anterior). O RH recebe aviso no Bitrix com o link do card. A liderança não recebe.
   - **Ao membro** volta só a data e a quantidade de arquivos (`RT.resumo`): o endereço do arquivo leva o token do webhook.
-  - **O RH** vê quem enviou e quem falta (lê a tabela pelo próprio login) e abre o card do Bitrix para baixar. Quem filtra itens dessa tabela pelo ciclo da Revisão não pega os relatórios (`RT.ehRelatorio`).
+  - **O RH** vê quem enviou e quem falta (lê a tabela pelo próprio login), separado como na Revisão: as lideranças (`dom.papeis`, com o acesso definido pelo RH) e os liderados por equipe (`RT.porEquipe`, pela `dom.liderancaEfetiva`), com "Mostrar só quem falta". Abre o card do Bitrix para baixar. Quem filtra itens dessa tabela pelo ciclo da Revisão não pega os relatórios (`RT.ehRelatorio`).
   - **Para tirar depois do trimestre:** `59-relatorio.js`, `69-ui-relatorio.js`, `lib/relatorio-trimestre.js`, o ramo `relatorio` de `api/membro.js`, o item do menu e `relatorio` em `ROTAS_MEMBRO`, o link `modeloRelatorio` da Configuração e `test/relatorio.test.js`.
 - **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"):**
   - **O que é:** a base de conhecimento "Políticas Internas" do Bitrix (site 35, `/knowledge/politicasinternas/`) como item do menu para todas as visões, inclusive membro e CEO (`ROTAS_MEMBRO`, `ROTAS_CEO`). A base exige o login do Bitrix e manda `x-frame-options: SAMEORIGIN`, então não dá para embutir; o conteúdo dela é um bloco HTML com links para PDFs no Google Drive e para o formulário de tickets (`*.bitrix24.site`).

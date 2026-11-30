@@ -33,6 +33,17 @@ test("os envios de um membro: só os itens do relatório (não as autoavaliaçõ
   assert.deepEqual(RT.resumo(itens[1]), { id: "2", enviadoEm: "2026-11-30T10:00:00Z", arquivos: 1 }, "ao membro vai só a data e a quantidade, nunca o endereço do arquivo");
 });
 
+test("a lista do RH: as lideranças numa parte e os liderados por equipe, quem não tem liderança por último", () => {
+  const nomes = { 1: "Zeca", 2: "Ana", 3: "Bia", 4: "Caio", 5: "Duda", 6: "Edu" };
+  const m = (id, lider) => ({ id: "m" + id, responsavel: String(id), lider });
+  const membros = [m(1, ""), m(2, ""), m(3, "2"), m(4, "1"), m(5, "2"), m(6, "")];
+  const lideres = { 1: true, 2: true };
+  const g = RT.porEquipe(membros, (x) => !!lideres[x.responsavel], (x) => x.lider, (uid) => nomes[uid]);
+  assert.deepEqual(g.lideres.map((x) => nomes[x.responsavel]), ["Ana", "Zeca"]);
+  assert.deepEqual(g.equipes.map((e) => [e.lider ? nomes[e.lider] : "(sem)", e.membros.map((x) => nomes[x.responsavel])]),
+    [["Ana", ["Bia", "Duda"]], ["Zeca", ["Caio"]], ["(sem)", ["Edu"]]]);
+});
+
 async function portalComMembro() {
   const bx = criarBitrixFalso({
     autorPadrao: 77,

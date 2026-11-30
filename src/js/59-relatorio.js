@@ -36,5 +36,22 @@
   /** O que o membro vê do envio: a data e quantos arquivos (nunca o endereço do arquivo, que leva o token do webhook) */
   const resumo = (x) => ({ id: String(x.id), enviadoEm: x.enviadaEm || x.criadoEm || "", arquivos: Array.isArray(x.anexos) ? x.anexos.length : 0 });
 
-  return { RELATORIO, aberto, visivel, ehRelatorio, enviosDe, titulo, resumo };
+  /** A lista do RH separada como na Revisão de Progresso (pedido de 30/11/2026): as lideranças numa parte, e os liderados
+      por equipe, cada equipe com a sua liderança direta. ehLider(m) e liderDe(m) vêm do domínio (dom.papeis e
+      dom.liderancaEfetiva), e nome(uid) dá a ordem. -> {lideres: [m], equipes: [{lider (uid ou ""), membros: [m]}]} */
+  function porEquipe(membros, ehLider, liderDe, nome) {
+    const n = (uid) => String((uid && nome(uid)) || "");
+    const ordem = (a, b) => n(a.responsavel).localeCompare(n(b.responsavel), "pt-BR");
+    const lideres = [], grupos = {};
+    (membros || []).forEach((m) => {
+      if (ehLider(m)) lideres.push(m);
+      else { const l = String(liderDe(m) || ""); (grupos[l] = grupos[l] || []).push(m); }
+    });
+    // as equipes pelo nome da liderança; quem não tem liderança direta fica por último
+    const equipes = Object.keys(grupos).sort((a, b) => (!a ? 1 : !b ? -1 : n(a).localeCompare(n(b), "pt-BR")))
+      .map((l) => ({ lider: l, membros: grupos[l].sort(ordem) }));
+    return { lideres: lideres.sort(ordem), equipes };
+  }
+
+  return { RELATORIO, aberto, visivel, ehRelatorio, enviosDe, titulo, resumo, porEquipe };
 });

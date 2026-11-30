@@ -60,24 +60,29 @@
     const ctx = E().ctx;
     if (ctx.recursos && ctx.recursos.revisao === false) return '<div class="card"><h3>Relatórios recebidos</h3><p class="muted" style="margin:0">As tabelas da Revisão de Progresso ainda não existem no Bitrix.</p></div>';
     const itens = (ctx.registros && ctx.registros.revAutoavaliacoes) || [];
-    const nome = (m) => dom.pessoa(ctx, m.responsavel).nome || "";
-    const membros = dom.membrosAtivos((ctx.registros && ctx.registros.membros) || []).slice().sort((a, b) => nome(a).localeCompare(nome(b), "pt-BR"));
-    const linhas = membros.map((m) => ({ m, envios: RT.enviosDe(itens, m.id) }));
-    const enviaram = linhas.filter((x) => x.envios.length).sort((a, b) => (String(a.envios[0].enviadaEm) < String(b.envios[0].enviadaEm) ? 1 : -1));
-    const faltam = linhas.filter((x) => !x.envios.length);
-    const pessoa = (m, d, lado) => '<div class="item">' + c.avatar(dom.pessoa(ctx, m.responsavel), 30) + '<div class="principal-item"><div class="t">' + esc(nome(m)) + '</div><div class="d">' + d + '</div></div><div class="lado">' + lado + "</div></div>";
-    let h = '<p class="muted" style="margin-top:0">Cada envio chega também como aviso no Bitrix. O arquivo fica no card do Bitrix: "Abrir no Bitrix" e baixe por lá.</p>';
-    h += '<div class="rotulo-grupo" style="margin-top:6px">Enviaram (' + enviaram.length + ")</div>" + (enviaram.length ? '<div class="lista">' + enviaram.map((x) => {
-      const u = x.envios[0];
-      return pessoa(x.m, "em " + esc(quando(u.enviadaEm)) + (x.envios.length > 1 ? " · " + x.envios.length + " versões" : ""),
-        c.tag("Enviado", "verde") + '<button class="btn link peq" data-acao="rev-abrir-card" data-chave="revAutoavaliacoes" data-id="' + esc(u.id) + '">Abrir no Bitrix</button>');
-    }).join("") + "</div>" : c.vazio("Ninguém enviou ainda."));
-    h += '<div class="rotulo-grupo" style="margin-top:16px">Ainda não enviaram (' + faltam.length + ")</div>" + (faltam.length ? '<div class="lista">' + faltam.map((x) => {
-      const u = dom.pessoa(ctx, x.m.responsavel);
-      return pessoa(x.m, esc(u.cargo || ""), c.tag("Pendente", "ambar"));
-    }).join("") + "</div>" : c.vazio("Todo mundo enviou."));
-    return '<div class="card"><h3>Relatórios recebidos<span class="extra muted">' + enviaram.length + " de " + membros.length + " enviados</span></h3>" + h + "</div>";
+    const nomeDe = (uid) => dom.pessoa(ctx, uid).nome || "";
+    const membros = dom.membrosAtivos((ctx.registros && ctx.registros.membros) || []);
+    // separado como na Revisão de Progresso (30/11/2026): as lideranças, e os liderados por equipe
+    const g = RT.porEquipe(membros, (m) => dom.papeis(ctx, m.responsavel).lideranca, (m) => dom.liderancaEfetiva(ctx, m), nomeDe);
+    const envios = (m) => RT.enviosDe(itens, m.id);
+    const conta = (lista) => lista.filter((m) => envios(m).length).length + " de " + lista.length;
+    const soFaltam = !!(E().filtros && E().filtros.relPendentes);
+    const pessoa = (m) => {
+      const e = envios(m), u = dom.pessoa(ctx, m.responsavel), ult = e[0];
+      return '<div class="item">' + c.avatar(u, 30) + '<div class="principal-item"><div class="t">' + esc(u.nome || m.titulo || "") + '</div><div class="d">' +
+        (ult ? "enviado em " + esc(quando(ult.enviadaEm)) + (e.length > 1 ? " · " + e.length + " versões" : "") : esc(u.cargo || "")) + '</div></div><div class="lado">' +
+        (ult ? c.tag("Enviado", "verde") + '<button class="btn link peq" data-acao="rev-abrir-card" data-chave="revAutoavaliacoes" data-id="' + esc(ult.id) + '">Abrir no Bitrix</button>' : c.tag("Pendente", "ambar")) + "</div></div>";
+    };
+    const lista = (ms, vazio) => { const v = soFaltam ? ms.filter((m) => !envios(m).length) : ms; return v.length ? '<div class="lista">' + v.map(pessoa).join("") + "</div>" : c.vazio(soFaltam && ms.length ? "Todos enviaram." : vazio); };
+    let h = '<p class="muted" style="margin-top:0">Cada envio chega também como aviso no Bitrix. O arquivo fica no card do Bitrix: "Abrir no Bitrix" e baixe por lá.</p>' +
+      '<div style="margin-bottom:6px"><button class="btn sec peq" data-acao="relatorio-filtro">' + (soFaltam ? "Mostrar todos" : "Mostrar só quem falta") + "</button></div>";
+    h += '<div class="rl-grupo"><div class="rl-grupo-t">Lideranças<span>' + conta(g.lideres) + " enviados</span></div>" + lista(g.lideres, "Nenhuma liderança no app.") + "</div>";
+    h += '<div class="rl-grupo"><div class="rl-grupo-t">Liderados<span>' + conta([].concat.apply([], g.equipes.map((x) => x.membros))) + " enviados</span></div>" +
+      (g.equipes.length ? g.equipes.map((x) => '<div class="rl-equipe"><div class="rl-equipe-t">' + (x.lider ? "Equipe de " + esc(nomeDe(x.lider)) : "Sem liderança direta") +
+        "<span>" + conta(x.membros) + "</span></div>" + lista(x.membros, "") + "</div>").join("") : c.vazio("Nenhum liderado no app.")) + "</div>";
+    return '<div class="card"><h3>Relatórios recebidos<span class="extra muted">' + conta(membros) + " enviados</span></h3>" + h + "</div>";
   }
+  ui.acoes["relatorio-filtro"] = function () { E().filtros = E().filtros || {}; E().filtros.relPendentes = !E().filtros.relPendentes; E().manterRolagem = true; ui.render(); };
 
   ui.rotas.relatorio = function () {
     const hoje = E().ctx.hoje, A = RT.RELATORIO;
