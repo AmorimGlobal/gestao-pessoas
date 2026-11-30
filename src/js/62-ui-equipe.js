@@ -118,7 +118,8 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap" class="nao-imprimir">' + acoes + "</div></div>" +
       c.dados([["Liderança direta", lid.nome], ["Coordenação responsável", coord.nome], ["Modelo de contrato", m.contrato], ["Nível", m.nivel],
         ["Senioridade", m.senioridade], ["Cidade de referência", m.cidade], ["E-mail", m.email],
-        GP.revisao && m.cargoMatriz ? ["Cargo na Revisão de Progresso", GP.revisao.rotuloCargo(E().config, GP.revisao.cargoDo(m))] : null]) + "</div>";
+        GP.revisao && m.cargoMatriz ? ["Cargo na Revisão de Progresso", GP.revisao.rotuloCargo(E().config, GP.revisao.cargoDo(m))] : null,
+        rhOuAdmin ? ["Acesso no app", m.papelApp ? m.papelApp + " (definido pelo RH)" : (dom.papeis(E().ctx, m.responsavel).lideranca ? "Liderança" : "Membro") + " (pela estrutura do Bitrix)"] : null]) + "</div>";
     const abas = [
       { chave: "resumo", rotulo: "Histórico", rota: "#/membro/" + m.id },
       { chave: "feedbacks", rotulo: "Feedbacks SCI", rota: "#/membro/" + m.id + "/feedbacks", qt: fbs.length },
@@ -230,6 +231,12 @@
       c.campo({ nome: "responsavel", rotulo: "Membro (usuário do Bitrix)", tipo: "lista", opcoes: usuarios, valor: v.responsavel, desabilitado: !!m, ajuda: "É o Responsável do item. O nome e a foto vêm do perfil do Bitrix." }) +
       '<div class="linha-campos">' + c.campo({ nome: "lideranca", rotulo: "Liderança direta", tipo: "lista", opcoes: usuarios, valor: v.lideranca }) +
       c.campo({ nome: "coordenacao", rotulo: "Coordenação responsável", tipo: "lista", opcoes: usuarios, valor: v.coordenacao }) + "</div>" +
+      // o acesso no app (30/11/2026): o RH define se a pessoa vê o app como membro ou como liderança
+      (((E().estrutura && E().estrutura.ausentes) || []).indexOf("membros.papelApp") >= 0
+        ? '<div class="aviso-atencao" style="margin-bottom:14px">O campo "Acesso no app" ainda não está no Bitrix: um administrador cria em Configuração → "Criar ou completar a estrutura".</div>'
+        : c.campo({ nome: "papelApp", rotulo: "Acesso no app", tipo: "escolha", valor: v.papelApp || "",
+          opcoes: [{ valor: "", rotulo: "Pela estrutura do Bitrix" }, { valor: "Membro", rotulo: "Membro" }, { valor: "Liderança", rotulo: "Liderança" }],
+          ajuda: "Membro vê Férias, Relatório, Políticas e Perfil; liderança vê também a equipe e a Revisão de Progresso. Pela estrutura: quem chefia um departamento no Bitrix ou tem equipe é liderança. A equipe de cada liderança continua vindo da estrutura do Bitrix e do campo Liderança direta." })) +
       c.campo({ nome: "funcao", rotulo: "Departamento e função", valor: v.funcao, placeholder: "Ex.: Imigração · Analista" }) +
       '<div class="linha-campos">' + c.campo({ nome: "ingresso", rotulo: "Data de ingresso", tipo: "data", valor: v.ingresso }) +
       c.campo({ nome: "contrato", rotulo: "Modelo de contrato", tipo: "lista", opcoes: op.contrato, valor: v.contrato }) + "</div>" +
@@ -257,6 +264,7 @@
     const d = ui.lerForm(f);
     const dados = { lideranca: d.lideranca, coordenacao: d.coordenacao, funcao: d.funcao, ingresso: d.ingresso, contrato: d.contrato, nivel: d.nivel, senioridade: d.senioridade, cidade: d.cidade, ocultarAniversario: d.ocultarAniversario, carreira: d.carreira };
     if ("cargoMatriz" in d) dados.cargoMatriz = d.cargoMatriz;
+    if (f.querySelector('[name="papelApp"]')) dados.papelApp = d.papelApp || "";
     if (id) {
       if (d.estagio) dados.estagio = d.estagio;
       ui.salvar(el, () => ui.atualizar("membros", id, dados), { mensagem: "Cadastro atualizado." });

@@ -79,6 +79,15 @@
   }
   const naLista = (lista, uid) => (lista || []).some((p) => String(p.id) === String(uid));
 
+  /** O acesso no app que o RH definiu no cadastro da pessoa em Membros (30/11/2026): "Membro", "Liderança" ou "" (pela
+      estrutura). Quem não lê o próprio item em Membros (o membro não tem leitura no CRM) recebe o valor do servidor na
+      abertura do app, em ctx.papeisApp. */
+  function papelNoApp(ctx, uid) {
+    const id = String(uid || "");
+    const m = ctx.idx && ctx.idx.membroPorUsuario ? ctx.idx.membroPorUsuario[id] : null;
+    if (m && m.papelApp) return m.papelApp;
+    return (ctx.papeisApp && ctx.papeisApp[id]) || "";
+  }
   function papeis(ctx, uid) {
     const id = String(uid || (ctx.eu && ctx.eu.id) || "");
     const cfg = (ctx.config && ctx.config.papeis) || {};
@@ -87,9 +96,11 @@
     const ceo = naLista(cfg.ceo, id);
     const coordenacao = naLista(cfg.coordenacao, id);
     const temEquipe = equipeDe(ctx, id).length > 0;
+    // o RH pode marcar a pessoa como membro ou como liderança; sem marcação, vale a estrutura do Bitrix
+    const papelApp = papelNoApp(ctx, id);
     return {
-      id, rh, ceo, coordenacao,
-      lideranca: !ceo && (chefia.length > 0 || temEquipe),
+      id, rh, ceo, coordenacao, papelApp,
+      lideranca: !ceo && (papelApp === "Liderança" || (papelApp !== "Membro" && (chefia.length > 0 || temEquipe))),
       admin: !!(ctx.eu && ctx.eu.id === id && ctx.eu.admin),
       chefia,
       // Coordenação e acima enviam as solicitações formais direto ao RH (1.2)
@@ -1165,7 +1176,7 @@
 
   return {
     MOTIVOS_COM_TRAVA, MOTIVOS_ABREVIADOS, MOTIVO_GRAVE, MSG_TRAVA, MSG_JUSTIFICATIVA, ESTAGIO_FASE, DESEMPENHO_ATIVO, TIPOS_FEEDBACK_REGISTRO, ORIGEM_APP,
-    indexar, pessoa, infoMembro, membrosAtivos, deptosChefiados, descendentes, papeis, equipeDe, deptoPrincipal, liderancaPelaEstrutura, coordenacaoPelaEstrutura, liderancaNaEstrutura, coordenacaoNaEstrutura, liderancaEfetiva, coordenacaoEfetiva, liderancasDoSetor, membrosVisiveis,
+    indexar, pessoa, infoMembro, membrosAtivos, deptosChefiados, descendentes, papeis, papelNoApp, equipeDe, deptoPrincipal, liderancaPelaEstrutura, coordenacaoPelaEstrutura, liderancaNaEstrutura, coordenacaoNaEstrutura, liderancaEfetiva, coordenacaoEfetiva, liderancasDoSetor, membrosVisiveis,
     feriadosDe, feriadosDoMembro, feriadosOficiais, feriadosCadastrados, feriadosDoAno, calendarioFeriados, ausenciasAprovadas, SIGLA_ABRANGENCIA,
     feedbackValido, feedbacksDo, editavel, ultimoFeedback,
     cicloDo, cicloAnterior, combinados, statusCiclo, janelaO2O, proximaJanelaO2O, DIAS_JANELA_O2O, statusOnboarding, onboardingDo, statusPlano, planoAtivoDo,

@@ -38,6 +38,8 @@
     contrato: ["Associado", "PJ", "Estágio"],
     senioridade: ["Estagiário", "Júnior", "Pleno", "Sênior"],
     cidade: ["São Paulo (SP)", "Salvador (BA)"],
+    // Acesso no app definido pelo RH (30/11/2026); vazio = pela estrutura do Bitrix
+    papelApp: ["Membro", "Liderança"],
     tipoFeedback: ["Reconhecimento", "Desenvolvimento", "Abertura de plano", "Encerramento de plano"],
     combinadoAnterior: ["Cumprido", "Em andamento", "Não aconteceu"],
     progresso: ["Não iniciado", "Em andamento", "Atingido"],
@@ -88,6 +90,7 @@
       campos: [
         c("lideranca", "LIDERANCA", "pessoa", "Liderança direta", { ajuda: "Informativo. Quem vê o membro no app é definido pela estrutura da empresa no Bitrix." }),
         c("coordenacao", "COORDENACAO", "pessoa", "Coordenação responsável", { ajuda: "Usada nas aprovações de vagas e de encerramentos de contrato." }),
+        c("papelApp", "PAPEL_APP", "lista", "Acesso no app", { opcoes: OPCOES.papelApp, ajuda: "Definido pelo RH: Membro ou Liderança. Vazio: pela estrutura do Bitrix (quem chefia um departamento ou tem equipe vê o app como liderança)." }),
         c("funcao", "FUNCAO", "texto", "Departamento e função"),
         c("ingresso", "DATA_INGRESSO", "data", "Data de ingresso"),
         c("contrato", "CONTRATO", "lista", "Modelo de contrato", { opcoes: OPCOES.contrato }),

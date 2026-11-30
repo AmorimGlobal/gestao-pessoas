@@ -110,6 +110,9 @@
       E.repo = repo;
       if (repo.modo === "bitrix") ui.modoBitrix();
       const eu = await repo.eu();
+      // o acesso no app que o RH definiu no cadastro (30/11/2026): pedido já agora, em paralelo com as leituras; só vale
+      // quando o login não lê o próprio item em Membros (o membro não tem leitura no CRM)
+      const papelServidor = repo.meuPapelApp ? comPrazo(repo.meuPapelApp(), 8000, "o servidor não respondeu").catch((e) => { console.warn("Acesso definido pelo RH indisponível:", e); return ""; }) : Promise.resolve("");
       const est = await repo.lerConfig();
       const config = mesclarConfig(est.config);
       const hoje = repo.modo === "demo" ? repo.hoje : calc.hojeISO();
@@ -131,6 +134,7 @@
           revisao: repo.temProcesso ? ["revCiclos", "revAvaliacoes", "revAutoavaliacoes", "rev360", "revRetornos"].every((k) => repo.temProcesso(k)) : true,
         },
       });
+      if (!ctx.idx.membroPorUsuario[String(eu.id)]) { const p = await papelServidor; if (p) ctx.papeisApp = { [String(eu.id)]: p }; }
       const papeis = dom.papeis(ctx, eu.id);
 
       Object.assign(E, { eu, config, ctx, estrutura: { origem: est.origem, ausentes: est.ausentes || [], processosFaltando: est.processosFaltando || [], repetidos: est.repetidos || [] }, acessoNegado: repo.acessoNegado || [] });

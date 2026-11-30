@@ -93,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 217 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 220 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -209,6 +209,11 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **O2O:** abre sozinho na janela do trimestre (`dom.janelaO2O`: primeiro dia útil + 14 dias). "Registrar O2O" cria o item quando o RH não criou.
   - **Outros:** "desligamento" virou "encerramento" no Offboarding. A pausa contratual saiu de Férias e ausências. No guia da Revisão, "Comportamento" virou "Competência" nos níveis, e saiu a frase do PDI e da ciência.
   - **Falta no portal:** um administrador roda "Criar ou completar a estrutura", que cria os 4 campos novos.
+- **30/11/2026, Revisão só com o RH e as lideranças e o acesso no app definido pelo RH:**
+  - **Revisão de Progresso fora do membro por enquanto** ("apresentaremos" às lideranças primeiro): `R.PARA_MEMBROS = false` (58-revisao.js) tira o item do menu, a rota (`ROTAS_MEMBRO`) e os avisos da Revisão no sino de quem é só membro. `true` devolve tudo.
+  - **Acesso no app** (`papelApp` em Membros, lista "Membro"/"Liderança"; vazio = pela estrutura): o RH marca em Minha equipe → membro → Editar cadastro, e o card mostra o acesso. `dom.papelNoApp` / `dom.papeis`: "Liderança" liga a visão de liderança, "Membro" desliga a que viria da estrutura; RH, coordenação e CEO da Configuração continuam valendo. A equipe de cada liderança continua vindo da estrutura e do campo Liderança direta.
+  - **O membro não lê o próprio item em Membros:** na abertura, o app pede o valor ao servidor (`api/membro.js`, `o: "papel"`, `papelNoAppDoMembro` em lib/perfil-membro.js), em paralelo com as leituras, e usa só quando o login não achou o próprio item (`ctx.papeisApp`).
+  - **Falta no portal:** "Criar ou completar a estrutura" cria o campo `PAPEL_APP`. Até lá, o formulário avisa e não manda o campo.
 - **30/11/2026, Relatório do trimestre (só no 4º trimestre de 2026):** o RH adiou a Revisão de Progresso pelo app e mandou a cada membro um documento para preencher. No app, `#/relatorio` (menu para todos menos a CEO, até 31/12/2026; o RH vê os recebidos até 31/01/2027, `RT.visivel`):
   - **Envio:** pelo servidor (`api/membro.js`, `o: "relatorio"`, `lib/relatorio-trimestre.js`), que grava pelo webhook na tabela "Revisão · Autoavaliações", filho do item do membro em Membros, com `cicloId = "relatorio-2026-t4"` e o RH (`GP_AVISAR_IDS`) como responsável. Cada envio é um item novo (versão nova não apaga a anterior). O RH recebe aviso no Bitrix com o link do card. A liderança não recebe.
   - **Ao membro** volta só a data e a quantidade de arquivos (`RT.resumo`): o endereço do arquivo leva o token do webhook.

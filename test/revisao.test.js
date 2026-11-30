@@ -205,7 +205,8 @@ test("sino: abertura para quem participa, equipe a avaliar, devolutiva a fazer, 
   assert.deepEqual(t("110"), [], "pelos formulários, sem cargo na matriz: fora do ciclo");
   // no sino do app, junto com os outros avisos
   const N = require("../src/js/54-notificacoes.js");
-  assert.ok(N.notificacoesDe(ctx, "100").some((n) => n.area === "Revisão de Progresso"));
+  // desde 30/11/2026 a Revisão fica só com o RH e as lideranças (R.PARA_MEMBROS = false): a Ana, membro, não recebe no sino
+  assert.equal(N.notificacoesDe(ctx, "100").some((n) => n.area === "Revisão de Progresso"), R.PARA_MEMBROS);
 });
 
 /* ---------------- servidor: a 360° gravada sem autor ---------------- */

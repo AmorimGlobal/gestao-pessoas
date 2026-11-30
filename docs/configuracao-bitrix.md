@@ -697,3 +697,15 @@ Fora da Revisão, no mesmo pedido:
 - **Nomes dos cargos:** quando a planilha v1.2 chegar, basta preencher os nomes em Configuração. Se a matriz mudar, rode `node tools/revisao-matriz.js <protótipo.html>` para gerar `src/js/57-revisao-matriz.js` de novo.
 - **Promoção:** a Revisão só **indica** a elegibilidade. A promoção em si segue pela solicitação da seção 13, no funil 77, como o protótipo pede ("liga ao pipeline do Plano de Carreira · decisão da CEO").
 - **Retorno à CEO e ao RH:** fica registrado nas regras do ciclo (consultoria externa, ou a CEO dá ao RH e a consultoria dá à CEO). Esse retorno acontece fora do app.
+
+## 15. Políticas internas, relatório do trimestre e acesso no app (27/11 e 30/11/2026)
+
+1. **Políticas internas (27/11/2026):** a lista fica em Configuração → Cadastros → "Políticas internas", uma linha por item (`Categoria | Título | link`; `# Grupo` abre um grupo). Ela não fica no código porque o repositório é público. Os PDFs do Google Drive abrem dentro do app. Um arquivo restrito no Drive pede acesso a quem não tem permissão.
+2. **Relatório do trimestre (30/11/2026, só no 4º trimestre de 2026):**
+   - **Onde:** o membro anexa o documento do RH em "Relatório do trimestre". O arquivo fica na tabela "Revisão · Autoavaliações", com o RH (`GP_AVISAR_IDS`) como responsável, e o RH recebe um aviso no Bitrix com o link do card.
+   - **Configuração:** não precisa de campo nem de permissão nova. O link do documento (opcional) fica em Configuração → Links.
+3. **Acesso no app (30/11/2026):**
+   - **Campo:** novo campo "Acesso no app" (`PAPEL_APP`, lista Membro/Liderança) na tabela Membros. Um administrador cria em Configuração → "Criar ou completar a estrutura".
+   - **Uso:** depois disso, o RH marca cada pessoa em Minha equipe → membro → Editar cadastro. Vazio vale a estrutura do Bitrix.
+   - **Permissão:** não muda nenhuma permissão no CRM. Quem vira liderança no app só enxerga a equipe que a estrutura e o campo "Liderança direta" lhe dão, e os registros que o próprio login lê.
+4. **Revisão de Progresso (30/11/2026):** fica só com o RH e as lideranças até nova ordem (`PARA_MEMBROS` em `src/js/58-revisao.js`). Quem é só membro não vê o item no menu nem recebe os avisos dela no sino.

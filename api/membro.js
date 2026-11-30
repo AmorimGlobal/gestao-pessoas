@@ -2,6 +2,7 @@
 //  - "ferias-equipe" (padrão): as datas de férias já reservadas por quem tem a mesma liderança direta, sem nomes
 //    (lib/ferias-equipe.js). O formulário de férias usa para bloquear as datas ocupadas (protótipo do RH, 06/11/2026).
 //  - "perfil": os feedbacks SCI e o alinhamento semanal da própria pessoa, para o Perfil (lib/perfil-membro.js, 18/11/2026).
+//  - "papel": o acesso no app que o RH definiu no cadastro da pessoa (Membro ou Liderança), que o membro não lê no CRM (30/11/2026).
 //  - "relatorio": o relatório do trimestre (só no 4º trimestre de 2026): com "anexos", grava o arquivo para o RH; sem,
 //    devolve os envios da pessoa (lib/relatorio-trimestre.js, 30/11/2026).
 // Era api/ferias-equipe.js; virou uma função só para o app continuar abaixo do limite de 12 funções do plano Hobby.
@@ -12,7 +13,7 @@
 "use strict";
 const { criarChamadaWebhook, lerCorpo, usuarioDoToken } = require("../lib/bitrix-servidor.js");
 const { reservasParaPessoa } = require("../lib/ferias-equipe.js");
-const { perfilDoMembro } = require("../lib/perfil-membro.js");
+const { perfilDoMembro, papelNoAppDoMembro } = require("../lib/perfil-membro.js");
 const { relatorioDoMembro } = require("../lib/relatorio-trimestre.js");
 
 function responder(res, status, corpo) {
@@ -41,6 +42,10 @@ module.exports = async function handler(req, res, injetado) {
     if (corpo.o === "perfil") {
       const r = await perfilDoMembro({ chamar, uid });
       return responder(res, r.status, r.ok ? { ok: true, feedbacks: r.feedbacks, semanal: r.semanal, existe: r.existe } : { ok: false, erro: r.erro });
+    }
+    if (corpo.o === "papel") {
+      const r = await papelNoAppDoMembro({ chamar, uid });
+      return responder(res, r.status, r.ok ? { ok: true, papel: r.papel } : { ok: false, erro: r.erro });
     }
     if (corpo.o === "relatorio") {
       const r = await relatorioDoMembro({ chamar, env, uid, anexos: corpo.anexos, agora: inj.agora });

@@ -96,6 +96,9 @@
   /** Os retornos ao membro (devolutiva, retorno do RH, ciência) ficam fora até o RH liberar (pedido de 23/11/2026):
       o membro não vê "Seus retornos", não recebe aviso e o item de retornos nunca passa para ele. */
   const RETORNOS_AO_MEMBRO = false;
+  /** A Revisão fica só com o RH e as lideranças por enquanto (pedido de 30/11/2026: "apresentaremos" a elas primeiro):
+      sem o item do menu, sem a rota e sem os avisos do sino para quem é só membro. true devolve tudo ao membro. */
+  const PARA_MEMBROS = false;
   function regrasDo(ciclo) {
     const r = Object.assign({}, REGRAS_PADRAO, lerJSON(ciclo && ciclo.regras));
     r.minimoNotas = Number(r.minimoNotas) || 3;
@@ -590,7 +593,7 @@
 
   return {
     NIVEIS_KPI, NIVEIS_COMP, ACORDO, NAO_SEI, AUTO, SOBRE_LIDERANCA, SOBRE_PAR, CICLOS, ETAPAS, MAX_EXTRAS, REGRAS_PADRAO, CODIGOS, PONTOS,
-    RETORNOS_AO_MEMBRO, LIMITE_ANEXO, EXTENSOES_ANEXO, porAnexo, silencioso, encerramentoDo, conferirAnexos, temAnexo, so360Anexo, anexos360, colegasDaArea,
+    RETORNOS_AO_MEMBRO, PARA_MEMBROS, LIMITE_ANEXO, EXTENSOES_ANEXO, porAnexo, silencioso, encerramentoDo, conferirAnexos, temAnexo, so360Anexo, anexos360, colegasDaArea,
     rotuloNivel, lerJSON, regrasDo, podeAbrir, cicloAberto, cicloRascunho, ultimoCiclo, ehTeste, usuariosDoTeste,
     nomeCargo, rotuloCargo, cargoDo, matrizDo, participa, areaDe, areas,
     avaliacaoDo, autoavaliacaoDe, retornoDe, devolutivaLiberada, devolutivaPreparada, donoAntesDaConversa, faltando, situacaoMinimo, ajustes, situacaoDo,
