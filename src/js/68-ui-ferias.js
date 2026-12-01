@@ -126,6 +126,8 @@
 
   ui.rotas.ferias = function (partes) {
     if (partes[0] === "agenda") return telaAgenda();
+    // saldos de pausa remunerada de todos, para o RH (mensagem do RH de 01/12/2026; 68-ui-saldo.js)
+    if (partes[0] === "saldos") return GP.telas.saldo.tela();
     if (partes[0]) return telaPedido(partes[0]);
     const ctx = E().ctx, eu = E().eu, visao = E().visao;
     const id = String(eu.id);
@@ -146,7 +148,8 @@
       (nEsperam ? "<span><b>" + nEsperam + "</b> aguardando você</span>" : "") + "<span><b>" + meus.filter(emAndamento).length + "</b> pedido(s) seu(s) em andamento</span>",
       (semEstrutura() ? "" : '<button class="btn" data-acao="pedir-ferias">' + icone("mais", 15) + " Pedir férias ou ausência</button>") +
       (ehRH() && !semEstrutura() ? '<button class="btn sec" data-acao="registrar-ausencia">Registrar ausência</button>' : "") +
-      (visao !== "membro" ? '<a class="btn sec" href="#/ferias/agenda">Agenda de férias</a>' : ""));
+      (visao !== "membro" ? '<a class="btn sec" href="#/ferias/agenda">Agenda de férias</a>' : "") +
+      (ehRH() ? '<a class="btn sec" href="#/ferias/saldos">Saldos</a>' : ""));
     if (semEstrutura()) {
       h += '<div class="aviso-atencao" style="margin-bottom:16px"><b>A tabela "Férias e ausências" ainda não existe no CRM do Bitrix.</b> ' +
         (eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura".' : "Avise o TI: falta criar a estrutura no Bitrix.") + "</div>";
@@ -164,6 +167,8 @@
     const aniv = (u.aniversario ? "Seu aniversário: <b>" + calc.fmtData("2000-" + u.aniversario) + "</b> · day off no mês de " + calc.MESES_LONGOS[Number(u.aniversario.slice(0, 2)) - 1] + "."
       : "Seu aniversário não está cadastrado: o day off de aniversário usa o mês dele.") +
       (E().verComo ? "" : ' <a href="#" data-acao="meu-aniversario">' + (u.aniversario ? "Atualizar" : "Cadastrar") + "</a>");
+    // o saldo de pausa remunerada da pessoa e até quando vale (01/12/2026)
+    if (GP.telas.saldo) h += GP.telas.saldo.cardHtml();
     h += '<div class="card"><h3>Seus pedidos e ausências</h3><p class="muted" style="margin-top:0;font-size:12.5px">' + aniv + "</p>" + lista(meus, false, "Nenhum pedido em andamento nem ausência sua daqui em diante.") + "</div>";
     if (daEquipe.length) h += '<div class="card"><h3>' + (ehRH() ? "Pedidos com a liderança" : "Pedidos da equipe em andamento") + '<span class="extra muted">' + plural(daEquipe.length, "pedido", "pedidos") + "</span></h3>" + lista(daEquipe, true, "") + "</div>";
     if (visao !== "membro") h += '<div class="card"><h3>' + (ehRH() ? "Próximas ausências" : "Próximas ausências da equipe") + '<span class="extra muted">aprovadas · ' + plural(aprovadas.length, "ausência", "ausências") + "</span></h3>" +

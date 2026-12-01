@@ -709,3 +709,21 @@ Fora da Revisão, no mesmo pedido:
    - **Uso:** depois disso, o RH marca cada pessoa em Minha equipe → membro → Editar cadastro. Vazio vale a estrutura do Bitrix.
    - **Permissão:** não muda nenhuma permissão no CRM. Quem vira liderança no app só enxerga a equipe que a estrutura e o campo "Liderança direta" lhe dão, e os registros que o próprio login lê.
 4. **Revisão de Progresso (30/11/2026):** fica só com o RH e as lideranças até nova ordem (`PARA_MEMBROS` em `src/js/58-revisao.js`). Quem é só membro não vê o item no menu nem recebe os avisos dela no sino.
+
+## 16. Saldo de pausa remunerada e avisos de expiração (01/12/2026)
+
+Mensagem do RH de 01/12/2026: "a partir do momento em que o contrato completa 12 meses, o membro passa a ter mais 12 meses para usufruir dos 30 dias de pausa remunerada. Caso os dias não sejam utilizados dentro desse prazo, eles expiram". O membro recebe um aviso quando faltam 6 meses e outro quando faltam 3, só com os dias ainda não usados.
+
+1. **Como o app calcula** (`src/js/53-saldo.js`):
+   - **Saldo em aberto:** o app não tem as férias de antes dele existir. Por isso o RH informa no cadastro de cada pessoa quantos dias ela ainda tem e até quando valem. Os 16 da mensagem do RH ("não tiraram tudo em 2026") valem até 30/06/2027.
+   - **Anos de contrato:** a cada aniversário de contrato a partir de 01/12/2026 (pela data de ingresso do Membros), o app soma 30 dias, que valem até a véspera do aniversário seguinte.
+   - **Desconto:** as férias aprovadas descontam primeiro do saldo que expira antes. Do saldo do RH, só descontam as registradas depois da conferência, porque as anteriores o RH já descontou. De um ano de contrato, só as que começam dentro dele. Day off não desconta; a semana de férias coletivas desconta.
+2. **Onde aparece:**
+   - **Cada pessoa:** em Férias e ausências, "Sua pausa remunerada". O membro, que não lê o Membros, recebe pelo servidor (`api/membro.js`, `o: "saldo"`).
+   - **RH:** Férias e ausências → **Saldos**. Lista todos, do que expira primeiro ao último, com "Editar saldo" e "Colar a lista do RH" (uma pessoa por linha, "Nome: 9 dias", e um prazo para todos).
+3. **Avisos:** saem pela rotina das 8h (`lib/avisos.js`), como notificação do Bitrix ao próprio membro. A regra é a mesma dos avisos da 4.4: o marco que cai num fim de semana sai no dia útil seguinte. A CEO, quem está fora do app e quem está em encerramento não recebem. Para os saldos de 2026, o primeiro aviso sai em 30/12/2026 e o segundo em 30/03/2027.
+4. **Para ligar:**
+   - **Campos:** um administrador roda Configuração → "Criar ou completar a estrutura". Isso cria em Membros os campos `SALDO_DIAS`, `SALDO_ATE` e `SALDO_EM`.
+   - **Saldos de 2026:** depois disso, o RH (ou a TI) lança os 16 saldos em Saldos → "Colar a lista do RH".
+   - **Escopo `im` no webhook (obrigatório para os avisos):** o webhook de entrada da Vercel (`BITRIX_WEBHOOK_URL`) precisa ter o escopo **`im`** ("Chat e notificações"). Em 01/12/2026 ele tinha só `crm`, `department`, `user`, `imbot` e `im.import`, e a notificação de teste voltou `insufficient_scope`. Ou seja, **nenhum aviso do servidor estava chegando**: nem os avisos da 4.4, nem o aviso ao RH do Relatório do trimestre. Para corrigir, edite o webhook no Bitrix, marque "Chat e notificações" e salve. O endereço não muda.
+

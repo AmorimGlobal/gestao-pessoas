@@ -63,7 +63,8 @@ lib/semanal-servidor.js  revisões semanais: lê o app semanal (rotas do painel 
 api/sincronizar.js, api/avisos.js, api/eventos.js, api/painel.js  funções da Vercel (escritas à mão; crons em vercel.json)
 src/js/50-dominio.js  regras de negócio puras: papéis, equipe, pendências, indicadores, verificação do encerramento, agenda, dicas  [Node + navegador]
 src/js/52-formularios.js as perguntas da Solicitação de Contratação, da Solicitação de Encerramento e da Solicitação de Promoção, condições, regra dos 2 registros, conferência da promoção, histórico para a timeline  [Node + navegador]
-src/js/53-ferias.js  Políticas de Férias e Ausências: texto das regras, conferência de cada pedido (sem saldo por pessoa), e-mail pronto para a caixa do Bitrix (corpoHtml, escolherRemetente), ausências registradas pelo RH e quem vê cada uma  [Node + navegador]
+src/js/53-ferias.js  Políticas de Férias e Ausências: texto das regras, conferência de cada pedido, e-mail pronto para a caixa do Bitrix (corpoHtml, escolherRemetente), ausências registradas pelo RH e quem vê cada uma  [Node + navegador]
+src/js/53-saldo.js   saldo de pausa remunerada (01/12/2026): o saldo em aberto do RH + 30 dias por ano de contrato a partir de 01/12/2026, menos as férias aprovadas; os avisos de 6 e 3 meses; ler a lista do RH  [Node + navegador]
 src/js/54-notificacoes.js o sino: notificações calculadas dos registros (pedidos e registros), lido por pessoa  [Node + navegador]
 src/js/56-semanal.js  revisões semanais do WhatsApp: quem é quem (telefone, nome), a semana pelo calendário do app semanal, o texto guardado e o plano (criar/atualizar sem duplicar)  [Node + navegador]
 src/js/57-revisao-matriz.js  GERADO por tools/revisao-matriz.js a partir do protótipo do RH: 40 cargos (KPIs e competências) e o glossário. Não edite à mão; não leia inteiro (179 KB)  [Node + navegador]
@@ -73,6 +74,7 @@ src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista
 src/js/59-relatorio.js  Relatório do trimestre (só no 4º tri de 2026): o prazo, quais itens são relatório e o que volta ao membro  [Node + navegador]
 lib/relatorio-trimestre.js o envio do relatório no servidor (api/membro.js, o: "relatorio"): grava pelo webhook e avisa o RH
 src/js/69-ui-relatorio.js tela do Relatório do trimestre (#/relatorio): o envio do membro e, para o RH, quem enviou e quem falta
+src/js/68-ui-saldo.js  saldo de pausa remunerada: "Sua pausa remunerada" em Férias e a tela do RH (#/ferias/saldos) com editar e colar a lista
 src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
 lib/revisao360.js     a 360° no servidor: confere ciclo, liberação, relação e escala, e grava pelo webhook sem autor
 lib/ferias-equipe.js  as datas de férias reservadas pela equipe de quem pede, sem nomes (a regra "quem pediu primeiro fica com a data")
@@ -93,7 +95,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 221 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 230 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -219,6 +221,15 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Ao membro** volta só a data e a quantidade de arquivos (`RT.resumo`): o endereço do arquivo leva o token do webhook.
   - **O RH** vê quem enviou e quem falta (lê a tabela pelo próprio login), separado como na Revisão: as lideranças (`dom.papeis`, com o acesso definido pelo RH) e os liderados por equipe (`RT.porEquipe`, pela `dom.liderancaEfetiva`), com "Mostrar só quem falta". Abre o card do Bitrix para baixar. Quem filtra itens dessa tabela pelo ciclo da Revisão não pega os relatórios (`RT.ehRelatorio`).
   - **Para tirar depois do trimestre:** `59-relatorio.js`, `69-ui-relatorio.js`, `lib/relatorio-trimestre.js`, o ramo `relatorio` de `api/membro.js`, o item do menu e `relatorio` em `ROTAS_MEMBRO`, o link `modeloRelatorio` da Configuração e `test/relatorio.test.js`.
+- **01/12/2026, saldo de pausa remunerada e avisos de expiração (mensagem do RH; docs seção 16):**
+  - **Regra do RH:** ao completar 12 meses de contrato, a pessoa tem mais 12 meses para usar os 30 dias; o que não usar expira. Avisos ao próprio membro quando faltam 6 e 3 meses, só com os dias não usados.
+  - **De onde vem o saldo (escolha do usuário):** o RH informa o saldo em aberto no Membros (`saldoDias`, `saldoAte`; o app grava `saldoEm` ao salvar), porque o app não tem as férias de antes dele. A cada aniversário de contrato a partir de `S.INICIO` (01/12/2026), +30 dias até a véspera do aniversário seguinte.
+  - **Desconto:** as férias aprovadas descontam do que expira antes. No saldo do RH, só as criadas depois de `saldoEm`; num ano de contrato, só as que começam dentro dele. O saldo do RH vale na hora (a conferência é gravada em UTC, e à noite já é o dia seguinte).
+  - **Telas:** "Sua pausa remunerada" em Férias (o membro pergunta ao servidor, `api/membro.js`, `o: "saldo"`). O RH tem Férias → Saldos (`#/ferias/saldos`), com "Editar saldo" e "Colar a lista do RH".
+  - **Avisos:** pela rotina das 8h (`lib/avisos.js`, tipos `saldo6` e `saldo3`), pela regra do marco cruzado. Não vão para a CEO, para quem está fora do app nem para quem está em encerramento.
+  - **No mesmo dia:** as 7 férias agendadas da mensagem do RH foram registradas no portal (itens 5 a 17 de "Férias e ausências", já aprovados) pelo webhook do app.
+  - **Achado:** o webhook do servidor não tinha o escopo `im`. Todo `im.notify.system.add` do servidor voltava `insufficient_scope`, incluindo os avisos da 4.4 e o aviso do Relatório do trimestre. Falta o administrador marcar "Chat e notificações" no webhook.
+  - **Falta no portal:** "Criar ou completar a estrutura" (cria `SALDO_DIAS`, `SALDO_ATE` e `SALDO_EM`), e depois lançar os 16 saldos de 2026 com prazo 30/06/2027.
 - **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"):**
   - **O que é:** a base de conhecimento "Políticas Internas" do Bitrix (site 35, `/knowledge/politicasinternas/`) como item do menu para todas as visões, inclusive membro e CEO (`ROTAS_MEMBRO`, `ROTAS_CEO`). A base exige o login do Bitrix e manda `x-frame-options: SAMEORIGIN`, então não dá para embutir; o conteúdo dela é um bloco HTML com links para PDFs no Google Drive e para o formulário de tickets (`*.bitrix24.site`).
   - **A lista fica em `gp_config.politicas`** (Configuração → Cadastros → Políticas internas, uma linha por item: `Categoria | Título | link`, `# Grupo` abre um grupo), **nunca no código**: o repositório é público e o link do Drive abre para quem tiver o endereço.

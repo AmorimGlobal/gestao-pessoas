@@ -1,0 +1,190 @@
+/* =====================================================================================
+   TELAS — Saldo de pausa remunerada (mensagem do RH de 01/12/2026). Regras: 53-saldo.js.
+   -------------------------------------------------------------------------------------
+   - Em Férias e ausências, cada pessoa vê "Sua pausa remunerada": o que tem para usar e até
+     quando. Quem lê o próprio item em Membros (RH, liderança, "Ver como") calcula na hora; o
+     membro pergunta ao servidor (api/membro.js, o: "saldo"), porque o login dele não lê Membros.
+   - O RH vê os saldos de todos (#/ferias/saldos), do que expira primeiro, edita o saldo em aberto
+     de cada um e cola a lista que mandou ("Nome: 9 dias"), com um prazo para todos.
+   - Os lembretes de 6 e 3 meses saem pela rotina das 8h (lib/avisos.js).
+   ===================================================================================== */
+(function (raiz) {
+  "use strict";
+  const GP = raiz.GP;
+  const { esc, plural } = GP.util;
+  const calc = GP.calc, dom = GP.dominio, ui = GP.ui, c = GP.ui.c;
+  const S = GP.saldo;
+  const E = () => ui.estado;
+  const ehRH = () => E().visao === "rh";
+  const fmt = (iso) => calc.fmtDataAno(iso);
+  const faltaCampo = () => (((E().estrutura && E().estrutura.ausentes) || []).indexOf("membros.saldoDias") >= 0);
+  const diasTxt = (n) => plural(n, "dia", "dias");
+
+  /** Verde: mais de 6 meses; âmbar: até 6; vermelho: até 3 (os marcos dos lembretes) */
+  function tagDoPrazo(cred, hoje) {
+    if (cred.restantes <= 0) return c.tag("Tudo agendado ou usado", "cinza");
+    if (cred.ate <= S.addMeses(hoje, 3)) return c.tag("Expira em menos de 3 meses", "vermelho");
+    if (cred.ate <= S.addMeses(hoje, 6)) return c.tag("Expira em menos de 6 meses", "ambar");
+    return c.tag("Em dia", "verde");
+  }
+  const origemDe = (cred) => (cred.origem === "rh" ? "Saldo conferido pelo RH" : cred.ano + "º ano de contrato");
+
+  /** O saldo de quem está usando o app: na hora, se o login lê o item dele em Membros; senão, pelo servidor */
+  function meuSaldo() {
+    const st = E(), uid = String(st.eu.id), ctx = st.ctx;
+    const m = ctx.idx && ctx.idx.membroPorUsuario ? ctx.idx.membroPorUsuario[uid] : null;
+    if (m) return { uid, dados: { existe: true, saldos: S.saldos(m, ctx.registros.ferias || [], ctx.hoje) } };
+    if (!st.meuSaldo || st.meuSaldo.uid !== uid) {
+      const p = st.meuSaldo = { uid, carregando: true, erro: "", dados: null };
+      if (!st.repo || !st.repo.meuSaldo) { p.carregando = false; p.dados = { existe: false, saldos: [] }; return p; }
+      st.repo.meuSaldo().then((d) => { p.dados = d; p.carregando = false; if (st.meuSaldo === p) ui.render(); },
+        (e) => { p.carregando = false; p.erro = (st.repo.mensagemErro ? st.repo.mensagemErro(e) : "") || (e && (e.message || e.descricao)) || String(e); if (st.meuSaldo === p) ui.render(); });
+    }
+    return st.meuSaldo;
+  }
+
+  /** "Sua pausa remunerada", no topo de Férias e ausências */
+  function cardHtml() {
+    const p = meuSaldo();
+    const hoje = E().ctx.hoje;
+    let corpo, extra = "";
+    if (p.carregando) corpo = '<p class="muted" style="margin:0">Conferindo o seu saldo…</p>';
+    else if (p.erro) corpo = '<p class="muted" style="margin:0">Não deu para conferir o seu saldo agora: ' + esc(p.erro) + ".</p>";
+    else if (!p.dados || !p.dados.existe) return "";
+    else {
+      const r = S.resumo(p.dados.saldos, hoje);
+      extra = '<span class="extra muted">' + diasTxt(r.disponiveis) + " para usar</span>";
+      corpo = (r.ativos.length ? '<div class="lista">' + r.ativos.map((cr) => '<div class="item"><div class="principal-item"><div class="t">' +
+        cr.restantes + " de " + diasTxt(cr.dias) + '</div><div class="d">' + esc(origemDe(cr)) + " · usar até " + fmt(cr.ate) +
+        (cr.usados ? " · " + cr.usados + " já agendados ou usados" : "") + '</div></div><div class="lado">' + tagDoPrazo(cr, hoje) + "</div></div>").join("") + "</div>"
+        : '<p class="muted" style="margin:0">Nenhum saldo de pausa remunerada valendo hoje.</p>') +
+        (r.proximoAno ? '<p class="muted" style="margin:10px 0 0;font-size:12.5px">Seu próximo ano de contrato fecha em <b>' + fmt(r.proximoAno.de) +
+          "</b>: a partir daí, mais " + diasTxt(r.proximoAno.dias) + ", para usar até " + fmt(r.proximoAno.ate) + ".</p>" : "") +
+        '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Os dias que não forem usados até o prazo expiram. Você recebe um lembrete no Bitrix quando faltarem 6 e 3 meses.</p>';
+    }
+    return '<div class="card"><h3>Sua pausa remunerada' + extra + "</h3>" + corpo + "</div>";
+  }
+
+  /* ================================================================ RH: os saldos de todos */
+  function linhasRH() {
+    const ctx = E().ctx, hoje = ctx.hoje;
+    return dom.membrosAtivos(ctx.registros.membros || []).map((m) => {
+      const lista = S.saldos(m, ctx.registros.ferias || [], hoje);
+      return { m, lista, r: S.resumo(lista, hoje), u: dom.pessoa(ctx, m.responsavel) };
+    }).sort((a, b) => {
+      const ea = a.r.proximaExpiracao ? a.r.proximaExpiracao.ate : "9999", eb = b.r.proximaExpiracao ? b.r.proximaExpiracao.ate : "9999";
+      return ea < eb ? -1 : ea > eb ? 1 : String(a.u.nome || a.m.titulo).localeCompare(String(b.u.nome || b.m.titulo), "pt-BR");
+    });
+  }
+
+  function tela() {
+    if (!ehRH()) return c.vazio("Os saldos de todos ficam com o RH. O seu está em Férias e ausências.");
+    const hoje = E().ctx.hoje;
+    const soPerto = !!(E().filtros && E().filtros.saldoPerto);
+    const todas = linhasRH();
+    const perto = (x) => x.r.proximaExpiracao && x.r.proximaExpiracao.ate <= S.addMeses(hoje, 6);
+    const linhas = soPerto ? todas.filter(perto) : todas;
+    let h = c.cabecalho("ferias", "Saldos de pausa remunerada",
+      "<span><b>" + todas.filter(perto).length + "</b> com dias expirando em até 6 meses</span>",
+      (faltaCampo() ? "" : '<button class="btn" data-acao="colar-saldos">Colar a lista do RH</button>') + '<a class="btn sec" href="#/ferias">Voltar</a>');
+    if (faltaCampo()) {
+      h += '<div class="aviso-atencao" style="margin-bottom:16px"><b>Os campos do saldo ainda não estão no Bitrix.</b> ' +
+        (E().eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura".' : "Um administrador cria em Configuração → \"Criar ou completar a estrutura\".") + "</div>";
+    }
+    h += '<div class="aviso-info" style="margin-bottom:16px">Quando o contrato completa 12 meses, a pessoa tem mais 12 meses para usar os 30 dias; o que não for usado expira. ' +
+      "O app soma 30 dias a cada ano de contrato que fecha a partir de " + fmt(S.INICIO) + ". O que a pessoa já tinha antes, o RH informa aqui (saldo em aberto e prazo). " +
+      "As férias aprovadas descontam primeiro do saldo que expira antes; do saldo do RH, só as registradas depois da conferência. A pessoa recebe um lembrete no Bitrix quando faltam 6 e 3 meses.</div>";
+    h += '<div style="margin-bottom:8px"><button class="btn sec peq" data-acao="saldo-filtro">' + (soPerto ? "Mostrar todos" : "Mostrar só quem tem dias expirando em até 6 meses") + "</button></div>";
+    h += '<div class="card"><h3>Membros<span class="extra muted">' + plural(linhas.length, "pessoa", "pessoas") + "</span></h3>" +
+      (linhas.length ? '<div class="lista">' + linhas.map((x) => {
+        const p = x.r.proximaExpiracao;
+        const rh = (Number(x.m.saldoDias) || 0) > 0 && x.m.saldoAte ? "saldo do RH: " + diasTxt(Number(x.m.saldoDias)) + " até " + fmt(x.m.saldoAte) : "sem saldo do RH";
+        return '<div class="item">' + c.avatar(x.u, 30) + '<div class="principal-item"><div class="t">' + esc(x.u.nome || x.m.titulo || "") + '</div><div class="d">' +
+          "ingresso " + (x.m.ingresso ? fmt(x.m.ingresso) : "não informado") + " · " + esc(rh) +
+          (x.r.proximoAno ? " · próximo ano de contrato em " + fmt(x.r.proximoAno.de) : "") + '</div></div><div class="lado">' +
+          '<span class="muted" style="font-size:12.5px">' + diasTxt(x.r.disponiveis) + (p ? " · " + p.restantes + " até " + fmt(p.ate) : "") + "</span> " +
+          (p ? tagDoPrazo(p, hoje) : "") + (faltaCampo() ? "" : '<button class="btn link peq" data-acao="editar-saldo" data-id="' + esc(x.m.id) + '">Editar saldo</button>') + "</div></div>";
+      }).join("") + "</div>" : c.vazio(soPerto ? "Ninguém com dias expirando nos próximos 6 meses." : "Nenhum membro no app.")) + "</div>";
+    return h;
+  }
+
+  ui.acoes["saldo-filtro"] = function () { E().filtros = E().filtros || {}; E().filtros.saldoPerto = !E().filtros.saldoPerto; E().manterRolagem = true; ui.render(); };
+
+  const membroPorId = (id) => (E().ctx.registros.membros || []).find((m) => String(m.id) === String(id));
+
+  ui.acoes["editar-saldo"] = function (el) {
+    const m = membroPorId(el.dataset.id);
+    if (!m || !ehRH()) return;
+    const nome = dom.pessoa(E().ctx, m.responsavel).nome || m.titulo;
+    ui.abrirPainel({
+      titulo: "Saldo de " + nome, sub: "Os dias que a pessoa ainda tem hoje para usar, já descontadas as férias registradas até agora, e até quando.",
+      corpo: '<div id="form-saldo">' +
+        '<div class="linha-campos">' + c.campo({ nome: "dias", rotulo: "Dias em aberto", tipo: "numero", valor: Number(m.saldoDias) || "", min: 0, max: 365 }) +
+        c.campo({ nome: "ate", rotulo: "Usar até", tipo: "data", valor: m.saldoAte || "" }) + "</div>" +
+        '<p class="muted" style="margin:0;font-size:12.5px">Os anos de contrato que fecham a partir de ' + fmt(S.INICIO) + " o app soma sozinho. Para tirar o saldo, deixe os dias em branco.</p></div>",
+      rodape: '<button class="btn" data-acao="salvar-saldo" data-id="' + esc(m.id) + '">Salvar</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
+    });
+  };
+  ui.acoes["salvar-saldo"] = function (el) {
+    const d = ui.lerForm(document.getElementById("form-saldo"));
+    const dias = String(d.dias || "").trim() === "" ? 0 : Number(d.dias);
+    if (!(dias >= 0) || Math.round(dias) !== dias) { ui.erroNoPainel("Os dias são um número inteiro."); return; }
+    if (dias > 0 && !d.ate) { ui.erroNoPainel("Informe até quando o saldo vale."); return; }
+    ui.salvar(el, () => ui.atualizar("membros", el.dataset.id, { saldoDias: dias, saldoAte: dias > 0 ? d.ate : "", saldoEm: new Date().toISOString() }),
+      { mensagem: dias > 0 ? "Saldo salvo: " + diasTxt(dias) + " até " + fmt(d.ate) + "." : "Saldo retirado." });
+  };
+
+  /* ---------------- colar a lista do RH ("Nome: 9 dias", um prazo para todos) */
+  function conferirLista(texto) {
+    const ctx = E().ctx;
+    const membros = dom.membrosAtivos(ctx.registros.membros || []);
+    const nomeDe = (m) => dom.pessoa(ctx, m.responsavel).nome || m.titulo || "";
+    const lida = S.lerLista(texto);
+    return {
+      ignoradas: lida.ignoradas,
+      itens: lida.itens.map((i) => {
+        const m = S.acharMembro(i.nome, membros, nomeDe);
+        return { nome: i.nome, dias: i.dias, membro: m, nomeBitrix: m ? nomeDe(m) : "", jaTinha: m && (Number(m.saldoDias) || 0) > 0 ? Number(m.saldoDias) : 0 };
+      }),
+    };
+  }
+  function previaHtml(conf) {
+    if (!conf.itens.length && !conf.ignoradas.length) return "";
+    return '<div class="lista" style="margin-top:12px">' + conf.itens.map((i) => '<div class="item"><div class="principal-item"><div class="t">' + esc(i.nome) + " · " + diasTxt(i.dias) +
+      '</div><div class="d">' + (i.membro ? "→ " + esc(i.nomeBitrix) + (i.jaTinha ? " (troca o saldo de " + diasTxt(i.jaTinha) + ")" : "") : "não achei no app: confira o nome") + '</div></div><div class="lado">' +
+      c.tag(i.membro ? "Achado" : "Não achado", i.membro ? "verde" : "vermelho") + "</div></div>").join("") + "</div>" +
+      (conf.ignoradas.length ? '<p class="muted" style="font-size:12.5px">Linhas que não deu para ler (use "Nome: 9 dias"): ' + conf.ignoradas.map(esc).join(" · ") + "</p>" : "");
+  }
+  ui.acoes["colar-saldos"] = function () {
+    if (!ehRH()) return;
+    ui.abrirPainel({
+      titulo: "Colar a lista do RH", sub: "Uma pessoa por linha, como na mensagem: \"Nome: 9 dias\". O prazo vale para todos da lista.",
+      corpo: '<div id="form-colar-saldos">' + c.campo({ nome: "lista", rotulo: "Lista", tipo: "textoLongo", placeholder: "Maria Gabriela Gonzalez: 9 dias\nVitoria Sanches: 8 dias" }) +
+        c.campo({ nome: "ate", rotulo: "Usar até", tipo: "data", valor: S.PRAZO_SALDO_2026, ajuda: "O saldo de 2026 vale até o fim do primeiro semestre de 2027 (mensagem do RH de 01/12/2026)." }) +
+        '<div id="previa-saldos"></div></div>',
+      rodape: '<button class="btn" data-acao="gravar-saldos">Gravar os saldos</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
+      aoAbrir: (painel) => {
+        const f = painel.querySelector("#form-colar-saldos");
+        const atualizar = () => { painel.querySelector("#previa-saldos").innerHTML = previaHtml(conferirLista(ui.lerForm(f).lista)); };
+        f.addEventListener("input", atualizar);
+        atualizar();
+      },
+    });
+  };
+  ui.acoes["gravar-saldos"] = function (el) {
+    const d = ui.lerForm(document.getElementById("form-colar-saldos"));
+    const conf = conferirLista(d.lista);
+    const achados = conf.itens.filter((i) => i.membro);
+    if (!achados.length) { ui.erroNoPainel("Nenhuma pessoa da lista foi achada no app."); return; }
+    if (!d.ate) { ui.erroNoPainel("Informe até quando os saldos valem."); return; }
+    const faltam = conf.itens.length - achados.length;
+    if (faltam && !window.confirm(plural(faltam, "pessoa da lista não foi achada", "pessoas da lista não foram achadas") + ". Gravar só as " + achados.length + " achadas?")) return;
+    const agora = new Date().toISOString();
+    ui.salvar(el, async () => {
+      for (const i of achados) await ui.atualizar("membros", i.membro.id, { saldoDias: i.dias, saldoAte: d.ate, saldoEm: agora });
+    }, { mensagem: plural(achados.length, "saldo gravado", "saldos gravados") + " até " + fmt(d.ate) + "." });
+  };
+
+  GP.telas = GP.telas || {};
+  GP.telas.saldo = { cardHtml, tela };
+})(window);

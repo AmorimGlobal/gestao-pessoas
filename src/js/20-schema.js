@@ -103,6 +103,10 @@
         c("planejamentoId", "PLANEJAMENTO_ID", "texto", "Planejamento da função (ID)"),
         c("carreira", "CARREIRA", "textoLongo", "Histórico de movimentações (Carreira)", { ajuda: "Uma linha por movimentação: data · de um nível para outro. Registrado pelo RH depois da calibração." }),
         c("cargoMatriz", "CARGO_MATRIZ", "texto", "Cargo na matriz da Revisão de Progresso", { ajuda: "Código do cargo (C01 a C40) na matriz de KPIs e competências. O nome de cada cargo fica em Configuração → Revisão de Progresso." }),
+        // mensagem do RH de 01/12/2026: o saldo de pausa remunerada que a pessoa ainda tem e até quando (53-saldo.js)
+        c("saldoDias", "SALDO_DIAS", "numero", "Pausa remunerada: saldo em aberto (dias)", { ajuda: "Informado pelo RH: os dias que a pessoa ainda tem para usar, já descontadas as férias registradas até a conferência. Os anos de contrato que fecham a partir de 01/12/2026 o app soma sozinho (30 dias cada)." }),
+        c("saldoAte", "SALDO_ATE", "data", "Pausa remunerada: usar o saldo até"),
+        c("saldoEm", "SALDO_EM", "dataHora", "Pausa remunerada: saldo conferido em", { ajuda: "Gravado pelo app quando o RH salva o saldo. Só as férias registradas depois disso descontam dele." }),
       ],
     },
     /* ---------------- 3.3.2 Feedbacks SCI ---------------- */

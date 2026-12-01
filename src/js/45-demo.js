@@ -122,8 +122,9 @@
       cidade: "São Paulo (SP)",
     }, extra));
 
-    membro("1", "100", "3", "2", "ATIVO", { funcao: "Imigração · Analista", ingresso: "2024-03-11", nivel: "Analista II", senioridade: "Pleno", carreira: "2025-12-15 · de Analista I para Analista II" });
-    membro("2", "101", "3", "2", "ATIVO", { funcao: "Imigração · Analista", ingresso: "2023-05-02", nivel: "Analista I", senioridade: "Júnior" });
+    membro("1", "100", "3", "2", "ATIVO", { funcao: "Imigração · Analista", ingresso: "2024-03-11", nivel: "Analista II", senioridade: "Pleno", carreira: "2025-12-15 · de Analista I para Analista II",
+      saldoDias: 12, saldoAte: "2027-03-31", saldoEm: "2026-10-01T12:00:00Z" });
+    membro("2", "101", "3", "2", "ATIVO", { funcao: "Imigração · Analista", ingresso: "2023-05-02", nivel: "Analista I", senioridade: "Júnior", saldoDias: 5, saldoAte: "2026-12-31", saldoEm: "2026-10-01T12:00:00Z" });
     membro("3", "102", "3", "2", "NEW", { funcao: "Imigração · Analista", ingresso: "2026-08-27", nivel: "Analista I", senioridade: "Júnior", cidade: "Salvador (BA)" });
     membro("4", "103", "3", "2", "ATIVO", { funcao: "Imigração · Analista", ingresso: "2022-01-10", nivel: "Analista II", senioridade: "Pleno" });
     membro("5", "104", "3", "2", "EM_ENCERRAMENTO", { funcao: "Imigração · Estágio", ingresso: "2025-10-20", contrato: "Estágio", nivel: "Assistente", senioridade: "Estagiário" });
@@ -642,6 +643,14 @@
         return FE.reservasDaEquipe(ctx, euId).filter((r) => r.fim >= hoje).map((r) => Object.assign({ inicio: r.inicio, fim: r.fim, situacao: r.situacao }, r.bloqueio ? { bloqueio: true } : {}));
       },
       /** Relatório do trimestre: as mesmas conferências de lib/relatorio-trimestre.js; o item fica com o RH (Helena) */
+      meuSaldo: async function () {
+        await atraso();
+        const S = (typeof window !== "undefined" && window.GP && window.GP.saldo) || require("./53-saldo.js");
+        const D = (typeof window !== "undefined" && window.GP && window.GP.dominio) || require("./50-dominio.js");
+        const m = D.membrosAtivos(d.registros.membros || []).find((x) => String(x.responsavel) === String(euId));
+        if (!m) return { existe: false, saldos: [] };
+        return { existe: true, saldos: S.saldos(m, d.registros.ferias || [], hoje) };
+      },
       relatorioTrimestre: async function (anexos) {
         await atraso();
         const RT = (typeof window !== "undefined" && window.GP && window.GP.relatorio) || require("./59-relatorio.js");
