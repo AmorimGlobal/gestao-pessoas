@@ -221,12 +221,6 @@ a.card { color: inherit; }
 .lista .item.clicavel:hover { background: var(--sutil); }
 .lista .item .lado { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 a.item { color: inherit; text-decoration: none; }
-/* Relatório do trimestre (30/11/2026): a lista do RH separada em lideranças e liderados por equipe, como na Revisão */
-.rl-grupo { padding: 14px 0 4px; border-top: 1px solid var(--divisor); }
-.rl-grupo-t { font-size: 13.5px; font-weight: 700; color: var(--navy); display: flex; gap: 10px; align-items: baseline; }
-.rl-grupo-t span, .rl-equipe-t span { font-weight: 500; font-size: 12px; color: var(--muted); }
-.rl-equipe { margin: 10px 0 0 4px; padding-left: 12px; border-left: 2px solid var(--divisor); }
-.rl-equipe-t { font-size: 12px; font-weight: 700; color: var(--texto); display: flex; gap: 10px; align-items: baseline; margin-bottom: 2px; }
 /* Políticas internas (27/11/2026): o documento aberto dentro do app. Altura fixa: o app no Bitrix não pode medir pela janela (vh). */
 .pol-visor { padding: 0; overflow: hidden; }
 .pol-doc { display: block; width: 100%; height: 820px; border: 0; background: var(--sutil); }

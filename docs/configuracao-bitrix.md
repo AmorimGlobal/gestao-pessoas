@@ -701,9 +701,7 @@ Fora da Revisão, no mesmo pedido:
 ## 15. Políticas internas, relatório do trimestre e acesso no app (27/11 e 30/11/2026)
 
 1. **Políticas internas (27/11/2026):** a lista fica em Configuração → Cadastros → "Políticas internas", uma linha por item (`Categoria | Título | link`; `# Grupo` abre um grupo). Ela não fica no código porque o repositório é público. Os PDFs do Google Drive abrem dentro do app. Um arquivo restrito no Drive pede acesso a quem não tem permissão.
-2. **Relatório do trimestre (30/11/2026, só no 4º trimestre de 2026):**
-   - **Onde:** o membro anexa o documento do RH em "Relatório do trimestre". O arquivo fica na tabela "Revisão · Autoavaliações", com o RH (`GP_AVISAR_IDS`) como responsável, e o RH recebe um aviso no Bitrix com o link do card.
-   - **Configuração:** não precisa de campo nem de permissão nova. O link do documento (opcional) fica em Configuração → Links.
+2. **Relatório do trimestre (30/11/2026):** saiu do app em 02/12/2026. O RH passou a receber o relatório por um formulário do Google. O link "Documento do relatório do trimestre" saiu da Configuração.
 3. **Acesso no app (30/11/2026):**
    - **Campo:** novo campo "Acesso no app" (`PAPEL_APP`, lista Membro/Liderança) na tabela Membros. Um administrador cria em Configuração → "Criar ou completar a estrutura".
    - **Uso:** depois disso, o RH marca cada pessoa em Minha equipe → membro → Editar cadastro. Vazio vale a estrutura do Bitrix.

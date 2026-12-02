@@ -48,8 +48,9 @@
   // A Revisão de Progresso fica só com o RH e as lideranças por enquanto (30/11/2026: "apresentaremos" a elas primeiro).
   // A chave é GP.revisao.PARA_MEMBROS (58-revisao.js carrega antes): vale para o menu, a rota e os avisos do sino.
   const REVISAO_PARA_MEMBROS = !!(GP.revisao && GP.revisao.PARA_MEMBROS);
-  // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, o Relatório do trimestre, as Políticas internas e o Perfil
-  const ROTAS_MEMBRO = ["ferias", "relatorio", "politicas", "perfil", "config"].concat(REVISAO_PARA_MEMBROS ? ["revisao"] : []);
+  // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, as Políticas internas e o Perfil.
+  // O Relatório do trimestre (30/11/2026) saiu em 02/12/2026: o RH passou a usar um formulário do Google.
+  const ROTAS_MEMBRO = ["ferias", "politicas", "perfil", "config"].concat(REVISAO_PARA_MEMBROS ? ["revisao"] : []);
   // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
   const ROTAS_CEO = ["inicio", "painel", "politicas"];
   function visoesDisponiveis(p) {
@@ -360,10 +361,8 @@
       if (!(RV.silencioso && RV.silencioso(cicloRev))) naRevisao = RV.equipeNoCiclo(estado.ctx, estado.eu.id, cicloRev).filter((m) => { const a = RV.avaliacaoDo(estado.ctx, m.id, cicloRev); return !a || a.estagio === "NEW" || a.estagio === "CALIBRADA"; }).length;
       if (estado.visao === "rh") naRevisao += (estado.ctx.registros.revAvaliacoes || []).filter((a) => String(a.cicloId) === String(cicloRev.id) && a.estagio === "ENVIADA").length;
     }
-    // Relatório do trimestre (30/11/2026): só no 4º trimestre de 2026; o RH vê os recebidos um mês a mais
-    const itemRelatorio = GP.relatorio && GP.relatorio.visivel(estado.ctx.hoje, estado.visao === "rh") ? item("relatorio", "clipe", "Relatório do trimestre") : "";
-    const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você") + itemRelatorio;
-    if (estado.visao === "membro") return itemFerias + (REVISAO_PARA_MEMBROS ? itemRevisao : itemRelatorio) + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
+    const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você");
+    if (estado.visao === "membro") return itemFerias + (REVISAO_PARA_MEMBROS ? itemRevisao : "") + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
     const atrasadas = dom.pendenciasDe(estado.ctx, minhaEquipe(), { uid: estado.eu.id }).filter((p) => p.atrasado).length;
     const links = (estado.config && estado.config.links) || {};
     // Alerta vermelho nos módulos em que o RH recebe demandas novas (reunião de 29/10/2026)

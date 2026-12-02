@@ -71,9 +71,6 @@ src/js/57-revisao-matriz.js  GERADO por tools/revisao-matriz.js a partir do prot
 src/js/58-revisao.js  Revisão de Progresso: ciclo e regras, quem participa, o que falta no formulário, mínimo das competências, ajustes, quem avalia quem na 360°, relatório com os mínimos, avisos do sino  [Node + navegador]
 src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (com a entrega por anexo, 23/11/2026), abertura do ciclo, revisão de um membro (avaliação, calibração, devolutiva), autoavaliação, 360°, retornos, relatório 360°, matrizes, formulários (só leitura)
 src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista/paraTexto) e como cada link abre (comoAbre)  [Node + navegador]
-src/js/59-relatorio.js  Relatório do trimestre (só no 4º tri de 2026): o prazo, quais itens são relatório e o que volta ao membro  [Node + navegador]
-lib/relatorio-trimestre.js o envio do relatório no servidor (api/membro.js, o: "relatorio"): grava pelo webhook e avisa o RH
-src/js/69-ui-relatorio.js tela do Relatório do trimestre (#/relatorio): o envio do membro e, para o RH, quem enviou e quem falta
 src/js/68-ui-saldo.js  saldo de pausa remunerada: "Sua pausa remunerada" em Férias e a tela do RH (#/ferias/saldos) com editar e colar a lista
 src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
 lib/revisao360.js     a 360° no servidor: confere ciclo, liberação, relação e escala, e grava pelo webhook sem autor
@@ -95,7 +92,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 230 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 224 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -216,11 +213,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Acesso no app** (`papelApp` em Membros, lista "Membro"/"Liderança"; vazio = pela estrutura): o RH marca em Minha equipe → membro → Editar cadastro, e o card mostra o acesso. `dom.papelNoApp` / `dom.papeis`: "Liderança" liga a visão de liderança, "Membro" desliga a que viria da estrutura; RH, coordenação e CEO da Configuração continuam valendo. A equipe de cada liderança continua vindo da estrutura e do campo Liderança direta.
   - **O membro não lê o próprio item em Membros:** na abertura, o app pede o valor ao servidor (`api/membro.js`, `o: "papel"`, `papelNoAppDoMembro` em lib/perfil-membro.js), em paralelo com as leituras, e usa só quando o login não achou o próprio item (`ctx.papeisApp`).
   - **Falta no portal:** "Criar ou completar a estrutura" cria o campo `PAPEL_APP`. Até lá, o formulário avisa e não manda o campo.
-- **30/11/2026, Relatório do trimestre (só no 4º trimestre de 2026):** o RH adiou a Revisão de Progresso pelo app e mandou a cada membro um documento para preencher. No app, `#/relatorio` (menu para todos menos a CEO, até 31/12/2026; o RH vê os recebidos até 31/01/2027, `RT.visivel`):
-  - **Envio:** pelo servidor (`api/membro.js`, `o: "relatorio"`, `lib/relatorio-trimestre.js`), que grava pelo webhook na tabela "Revisão · Autoavaliações", filho do item do membro em Membros, com `cicloId = "relatorio-2026-t4"` e o RH (`GP_AVISAR_IDS`) como responsável. Cada envio é um item novo (versão nova não apaga a anterior). O RH recebe aviso no Bitrix com o link do card. A liderança não recebe.
-  - **Ao membro** volta só a data e a quantidade de arquivos (`RT.resumo`): o endereço do arquivo leva o token do webhook.
-  - **O RH** vê quem enviou e quem falta (lê a tabela pelo próprio login), separado como na Revisão: as lideranças (`dom.papeis`, com o acesso definido pelo RH) e os liderados por equipe (`RT.porEquipe`, pela `dom.liderancaEfetiva`), com "Mostrar só quem falta". Abre o card do Bitrix para baixar. Quem filtra itens dessa tabela pelo ciclo da Revisão não pega os relatórios (`RT.ehRelatorio`).
-  - **Para tirar depois do trimestre:** `59-relatorio.js`, `69-ui-relatorio.js`, `lib/relatorio-trimestre.js`, o ramo `relatorio` de `api/membro.js`, o item do menu e `relatorio` em `ROTAS_MEMBRO`, o link `modeloRelatorio` da Configuração e `test/relatorio.test.js`.
+- **30/11/2026, Relatório do trimestre: tirado do app em 02/12/2026.** O membro anexava o documento do RH em `#/relatorio`, e o servidor gravava na tabela "Revisão · Autoavaliações" com `cicloId = "relatorio-2026-t4"`. A Luciele preferiu um formulário do Google, e a aba saiu inteira (telas, rota, ramo `relatorio` de `api/membro.js`, link da Configuração e testes; o código está no commit f17c91e e no 9adaa28). O único item gravado no portal (#3) foi um teste. As telas da Revisão filtram essa tabela pelo ID do ciclo, então um item com aquele `cicloId` não aparece em lugar nenhum.
 - **01/12/2026, saldo de pausa remunerada e avisos de expiração (mensagem do RH; docs seção 16):**
   - **Regra do RH:** ao completar 12 meses de contrato, a pessoa tem mais 12 meses para usar os 30 dias; o que não usar expira. Avisos ao próprio membro quando faltam 6 e 3 meses, só com os dias não usados.
   - **De onde vem o saldo (escolha do usuário):** o RH informa o saldo em aberto no Membros (`saldoDias`, `saldoAte`; o app grava `saldoEm` ao salvar), porque o app não tem as férias de antes dele. A cada aniversário de contrato a partir de `S.INICIO` (01/12/2026), +30 dias até a véspera do aniversário seguinte.
