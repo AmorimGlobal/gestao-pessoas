@@ -97,7 +97,8 @@
       o membro não vê "Seus retornos", não recebe aviso e o item de retornos nunca passa para ele. */
   const RETORNOS_AO_MEMBRO = false;
   /** A Revisão fica só com o RH e as lideranças por enquanto (pedido de 30/11/2026: "apresentaremos" a elas primeiro):
-      sem o item do menu, sem a rota e sem os avisos do sino para quem é só membro. true devolve tudo ao membro. */
+      sem o item do menu, sem a rota e sem os avisos do sino para quem é só membro. true devolve tudo ao membro.
+      Exceção (02/12/2026): quem o RH pôs no ciclo de teste aberto vê a Revisão (paraOMembro). */
   const PARA_MEMBROS = false;
   function regrasDo(ciclo) {
     const r = Object.assign({}, REGRAS_PADRAO, lerJSON(ciclo && ciclo.regras));
@@ -124,7 +125,16 @@
     const ids = regrasDo(ciclo).pessoas;
     const set = {};
     reg(ctx, "membros").forEach((m) => { if (ids.indexOf(String(m.id)) >= 0 && m.responsavel) set[String(m.responsavel)] = true; });
+    // o membro não lê o Membros no CRM: o app soube o ID do próprio item pelo servidor (ctx.meuMembro, 02/12/2026)
+    const meu = ctx && ctx.meuMembro;
+    if (meu && ids.indexOf(String(meu.id)) >= 0) set[String(meu.uid)] = true;
     return set;
+  }
+  /** Quem é só membro vê a Revisão (menu, rota e sino)? Só com PARA_MEMBROS ou se está no ciclo de teste aberto. */
+  function paraOMembro(ctx, uid) {
+    if (PARA_MEMBROS) return true;
+    const doTeste = usuariosDoTeste(ctx, cicloAberto(ctx));
+    return !!(doTeste && doTeste[String(uid)]);
   }
   /** O RH só abre com a lista conferida, as matrizes conferidas e, com a 360° liberada, a demonstração do anonimato.
       O ciclo de teste não pede as conferências: é ele que serve para conferir. */
@@ -594,7 +604,7 @@
   return {
     NIVEIS_KPI, NIVEIS_COMP, ACORDO, NAO_SEI, AUTO, SOBRE_LIDERANCA, SOBRE_PAR, CICLOS, ETAPAS, MAX_EXTRAS, REGRAS_PADRAO, CODIGOS, PONTOS,
     RETORNOS_AO_MEMBRO, PARA_MEMBROS, LIMITE_ANEXO, EXTENSOES_ANEXO, porAnexo, silencioso, encerramentoDo, conferirAnexos, temAnexo, so360Anexo, anexos360, colegasDaArea,
-    rotuloNivel, lerJSON, regrasDo, podeAbrir, cicloAberto, cicloRascunho, ultimoCiclo, ehTeste, usuariosDoTeste,
+    rotuloNivel, lerJSON, regrasDo, podeAbrir, cicloAberto, cicloRascunho, ultimoCiclo, ehTeste, usuariosDoTeste, paraOMembro,
     nomeCargo, rotuloCargo, cargoDo, matrizDo, participa, areaDe, areas,
     avaliacaoDo, autoavaliacaoDe, retornoDe, devolutivaLiberada, devolutivaPreparada, donoAntesDaConversa, faltando, situacaoMinimo, ajustes, situacaoDo,
     equipeNoCiclo, participantes, euParticipo, avaliacaoEnviada,

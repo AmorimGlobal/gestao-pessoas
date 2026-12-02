@@ -706,7 +706,7 @@ Fora da Revisão, no mesmo pedido:
    - **Campo:** novo campo "Acesso no app" (`PAPEL_APP`, lista Membro/Liderança) na tabela Membros. Um administrador cria em Configuração → "Criar ou completar a estrutura".
    - **Uso:** depois disso, o RH marca cada pessoa em Minha equipe → membro → Editar cadastro. Vazio vale a estrutura do Bitrix.
    - **Permissão:** não muda nenhuma permissão no CRM. Quem vira liderança no app só enxerga a equipe que a estrutura e o campo "Liderança direta" lhe dão, e os registros que o próprio login lê.
-4. **Revisão de Progresso (30/11/2026):** fica só com o RH e as lideranças até nova ordem (`PARA_MEMBROS` em `src/js/58-revisao.js`). Quem é só membro não vê o item no menu nem recebe os avisos dela no sino.
+4. **Revisão de Progresso (30/11/2026):** fica só com o RH e as lideranças até nova ordem (`PARA_MEMBROS` em `src/js/58-revisao.js`). Quem é só membro não vê o item no menu nem recebe os avisos dela no sino. A exceção (02/12/2026) são as pessoas que o RH põe num ciclo de teste: enquanto o teste está aberto, elas veem a Revisão.
 
 ## 16. Saldo de pausa remunerada e avisos de expiração (01/12/2026)
 

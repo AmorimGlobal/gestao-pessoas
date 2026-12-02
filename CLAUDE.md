@@ -92,7 +92,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 224 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 225 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -210,6 +210,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Falta no portal:** um administrador roda "Criar ou completar a estrutura", que cria os 4 campos novos.
 - **30/11/2026, Revisão só com o RH e as lideranças e o acesso no app definido pelo RH:**
   - **Revisão de Progresso fora do membro por enquanto** ("apresentaremos" às lideranças primeiro): `R.PARA_MEMBROS = false` (58-revisao.js) tira o item do menu, a rota (`ROTAS_MEMBRO`) e os avisos da Revisão no sino de quem é só membro. `true` devolve tudo.
+    - **Exceção, 02/12/2026:** quem o RH pôs no ciclo de teste aberto vê a Revisão (menu, rota e sino), mesmo sendo só membro (`R.paraOMembro`). Como o membro não lê o Membros no CRM, o `o: "papel"` de `api/membro.js` devolve também o ID do próprio item, que fica em `ctx.meuMembro` e entra em `R.usuariosDoTeste`. Sem isso, um membro do teste via "Você não participa deste teste".
   - **Acesso no app** (`papelApp` em Membros, lista "Membro"/"Liderança"; vazio = pela estrutura): o RH marca em Minha equipe → membro → Editar cadastro, e o card mostra o acesso. `dom.papelNoApp` / `dom.papeis`: "Liderança" liga a visão de liderança, "Membro" desliga a que viria da estrutura; RH, coordenação e CEO da Configuração continuam valendo. A equipe de cada liderança continua vindo da estrutura e do campo Liderança direta.
   - **O membro não lê o próprio item em Membros:** na abertura, o app pede o valor ao servidor (`api/membro.js`, `o: "papel"`, `papelNoAppDoMembro` em lib/perfil-membro.js), em paralelo com as leituras, e usa só quando o login não achou o próprio item (`ctx.papeisApp`).
   - **Falta no portal:** "Criar ou completar a estrutura" cria o campo `PAPEL_APP`. Até lá, o formulário avisa e não manda o campo.

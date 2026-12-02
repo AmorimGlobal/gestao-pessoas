@@ -46,11 +46,12 @@
     lideranca: "Liderança", coordenacao: "Coordenação", rh: "RH", ceo: "CEO", membro: "Membro",
   };
   // A Revisão de Progresso fica só com o RH e as lideranças por enquanto (30/11/2026: "apresentaremos" a elas primeiro).
-  // A chave é GP.revisao.PARA_MEMBROS (58-revisao.js carrega antes): vale para o menu, a rota e os avisos do sino.
-  const REVISAO_PARA_MEMBROS = !!(GP.revisao && GP.revisao.PARA_MEMBROS);
+  // A chave é GP.revisao.paraOMembro (58-revisao.js carrega antes): PARA_MEMBROS ou, desde 02/12/2026, estar no ciclo
+  // de teste aberto. Vale para o menu, a rota e os avisos do sino.
+  const revisaoParaMim = () => !!(GP.revisao && estado.ctx && estado.eu && GP.revisao.paraOMembro(estado.ctx, estado.eu.id));
   // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, as Políticas internas e o Perfil.
   // O Relatório do trimestre (30/11/2026) saiu em 02/12/2026: o RH passou a usar um formulário do Google.
-  const ROTAS_MEMBRO = ["ferias", "politicas", "perfil", "config"].concat(REVISAO_PARA_MEMBROS ? ["revisao"] : []);
+  const ROTAS_MEMBRO = ["ferias", "politicas", "perfil", "config"];
   // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
   const ROTAS_CEO = ["inicio", "painel", "politicas"];
   function visoesDisponiveis(p) {
@@ -362,7 +363,7 @@
       if (estado.visao === "rh") naRevisao += (estado.ctx.registros.revAvaliacoes || []).filter((a) => String(a.cicloId) === String(cicloRev.id) && a.estagio === "ENVIADA").length;
     }
     const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você");
-    if (estado.visao === "membro") return itemFerias + (REVISAO_PARA_MEMBROS ? itemRevisao : "") + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
+    if (estado.visao === "membro") return itemFerias + (revisaoParaMim() ? itemRevisao : "") + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
     const atrasadas = dom.pendenciasDe(estado.ctx, minhaEquipe(), { uid: estado.eu.id }).filter((p) => p.atrasado).length;
     const links = (estado.config && estado.config.links) || {};
     // Alerta vermelho nos módulos em que o RH recebe demandas novas (reunião de 29/10/2026)
@@ -547,7 +548,7 @@
     }
     estado.rota = lerRota();
     if (estado.visao === "ceo" && ROTAS_CEO.indexOf(estado.rota.nome) < 0) estado.rota = { nome: "painel", partes: [] };
-    if (estado.visao === "membro" && ROTAS_MEMBRO.indexOf(estado.rota.nome) < 0) estado.rota = { nome: "ferias", partes: [] };
+    if (estado.visao === "membro" && ROTAS_MEMBRO.indexOf(estado.rota.nome) < 0 && !(estado.rota.nome === "revisao" && revisaoParaMim())) estado.rota = { nome: "ferias", partes: [] };
     const fn = rotas[estado.rota.nome] || rotas.inicio;
     let html;
     try { html = fn(estado.rota.partes); } catch (e) {

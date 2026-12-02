@@ -44,7 +44,7 @@ module.exports = async function handler(req, res, injetado) {
     }
     if (corpo.o === "papel") {
       const r = await papelNoAppDoMembro({ chamar, uid });
-      return responder(res, r.status, r.ok ? { ok: true, papel: r.papel } : { ok: false, erro: r.erro });
+      return responder(res, r.status, r.ok ? { ok: true, papel: r.papel, membroId: r.membroId } : { ok: false, erro: r.erro });
     }
     if (corpo.o === "saldo") {
       const r = await saldoDoMembro({ chamar, uid, hoje: inj.hoje });

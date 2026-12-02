@@ -170,8 +170,9 @@
 
     /* Revisão de Progresso (05/11/2026): as regras moram em 58-revisao.js, que carrega depois deste arquivo */
     const RV = (typeof window !== "undefined" && window.GP && window.GP.revisao) || (typeof require === "function" ? require("./58-revisao.js") : null);
-    // por enquanto, só o RH e as lideranças (30/11/2026): quem é só membro não recebe os avisos da Revisão
-    if (RV && (RV.PARA_MEMBROS || p.rh || p.lideranca || p.coordenacao)) RV.notificacoes(ctx, id).forEach(add);
+    // por enquanto, só o RH e as lideranças (30/11/2026): quem é só membro não recebe os avisos da Revisão,
+    // a não ser que esteja no ciclo de teste aberto (02/12/2026)
+    if (RV && (p.rh || p.lideranca || p.coordenacao || RV.paraOMembro(ctx, id))) RV.notificacoes(ctx, id).forEach(add);
 
     const desde = ms(calc.addDias(ctx.hoje, -JANELA_DIAS));
     const visto = ms(o.visto);
