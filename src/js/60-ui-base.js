@@ -373,6 +373,8 @@
       '<div class="grupo">Módulos</div>' + item("recrutamento", "recrutamento", "Recrutamento", dem.recrutamento, novas) + item("onboarding", "onboarding", "Onboarding") +
       item("rotinas", "rotinas", "Feedbacks") + (dom.DESEMPENHO_ATIVO ? item("desempenho", "desempenho", "Desempenho") : "") + itemRevisao + item("offboarding", "offboarding", "Offboarding", dem.offboarding, novas) +
       itemFerias +
+      // Movimentações (03/12/2026): a gestão unificada das pessoas, com salário, só na visão RH
+      (estado.visao === "rh" ? item("movimentacoes", "movimentacoes", "Movimentações") : "") +
       '<div class="grupo">Para consultar</div>' + itemPoliticas +
       (links.manual ? '<a href="' + esc(links.manual) + '" target="_blank" rel="noopener">' + icone("manual", 17) + "<span>Manual da liderança</span></a>" : "") +
       item("perfil", "perfil", "Perfil");

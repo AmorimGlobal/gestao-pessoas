@@ -110,6 +110,8 @@
       (cic && !cic.data1a1 && m.estagio === "ATIVO" ? '<button class="btn sec" data-acao="agendar-1a1" data-id="' + esc(cic.id) + '">' + icone("calendario", 15) + " Agendar O2O</button>" : "") +
       '<a class="btn sec" href="#/membro/' + esc(m.id) + '/dossie">Dossiê em PDF</a>' +
       (rhOuAdmin ? '<button class="btn sec" data-acao="editar-membro" data-id="' + esc(m.id) + '">Editar cadastro</button>' : "") +
+      // a linha do tempo de entradas, saídas, promoções e salário (03/12/2026): só a visão RH
+      (E().visao === "rh" ? '<a class="btn sec" href="#/movimentacoes/pessoa/m' + esc(m.id) + '">Movimentações</a>' : "") +
       (rhOuAdmin && m.estagio !== "FAIL" ? '<button class="btn link excluir" data-acao="tirar-do-app" data-id="' + esc(m.id) + '">' + icone("lixeira", 14) + " Tirar do app</button>" : "");
     let h = c.voltar("#/equipe", rotuloEquipe()) +
       '<div class="card"><div class="ficha-topo">' + c.avatar(m, 64) + '<div class="info"><div class="nome-grande">' + esc(m.nome) + "</div>" +

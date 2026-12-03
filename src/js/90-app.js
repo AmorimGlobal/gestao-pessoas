@@ -26,6 +26,8 @@
     recrutamento: { categoria: 77, responsavel: "" },
     // esteira "HR | Offboarding", criada em 29/10/2026 por amorim-api/offboarding-bitrix
     offboarding: { categoria: 79, responsavel: "" },
+    // funil "HR | CONTRATOS": entradas e saídas da tela Movimentações, só do RH (03/12/2026)
+    contratos: { categoria: 7 },
     // glossário de competências comportamentais do RH (Configuração → Cadastros)
     competencias: [],
     // Revisão de Progresso: o nome de cada cargo da matriz (C01 a C40), dado pelo RH em Configuração
@@ -62,6 +64,7 @@
     c.parametros = Object.assign({}, CONFIG_PADRAO.parametros, (cfg && cfg.parametros) || {});
     c.recrutamento = Object.assign({}, CONFIG_PADRAO.recrutamento, (cfg && cfg.recrutamento) || {});
     c.offboarding = Object.assign({}, CONFIG_PADRAO.offboarding, (cfg && cfg.offboarding) || {});
+    c.contratos = Object.assign({}, CONFIG_PADRAO.contratos, (cfg && cfg.contratos) || {});
     c.competencias = Array.isArray(cfg && cfg.competencias) ? cfg.competencias : [];
     c.revisao = Object.assign({ cargos: {} }, (cfg && cfg.revisao) || {});
     c.feriadosLocais = Object.assign({}, CONFIG_PADRAO.feriadosLocais, (cfg && cfg.feriadosLocais) || {});
@@ -132,6 +135,8 @@
           semanal: repo.temProcesso ? repo.temProcesso("semanal") : true,
           // Revisão de Progresso (05/11/2026): as 5 tabelas são criadas juntas
           revisao: repo.temProcesso ? ["revCiclos", "revAvaliacoes", "revAutoavaliacoes", "rev360", "revRetornos"].every((k) => repo.temProcesso(k)) : true,
+          // Movimentações (03/12/2026): sem a tabela, o RH consulta e não registra
+          movimentacoes: repo.temProcesso ? repo.temProcesso("movimentacoes") : true,
         },
       });
       if (!ctx.idx.membroPorUsuario[String(eu.id)]) {

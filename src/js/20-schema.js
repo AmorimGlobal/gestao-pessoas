@@ -73,6 +73,9 @@
     // Revisão de Progresso (protótipo do RH, 05/11/2026)
     relacao360: ["Superior", "Par"],
     modo360: ["Anônima", "Identificada"],
+    // Movimentações (gestão unificada do RH, 03/12/2026). Entrada e saída vêm do funil HR | CONTRATOS, não daqui.
+    tipoMovimentacao: ["Promoção", "Alteração salarial", "Mudança de vínculo", "Mudança de função ou área", "Outra"],
+    motivoSalario: ["Reajuste anual", "Mérito", "Promoção", "Mudança de função ou área", "Mudança de vínculo", "Acordo", "Outro"],
   };
 
   const PROCESSOS = [
@@ -107,6 +110,8 @@
         c("saldoDias", "SALDO_DIAS", "numero", "Pausa remunerada: saldo em aberto (dias)", { ajuda: "Informado pelo RH: os dias que a pessoa ainda tem para usar, já descontadas as férias registradas até a conferência. Os anos de contrato que fecham a partir de 01/12/2026 o app soma sozinho (30 dias cada)." }),
         c("saldoAte", "SALDO_ATE", "data", "Pausa remunerada: usar o saldo até"),
         c("saldoEm", "SALDO_EM", "dataHora", "Pausa remunerada: saldo conferido em", { ajuda: "Gravado pelo app quando o RH salva o saldo. Só as férias registradas depois disso descontam dele." }),
+        // Movimentações (03/12/2026): o card do contrato da pessoa no funil HR | CONTRATOS (59-movimentacoes.js)
+        c("negocioContrato", "NEGOCIO_CONTRATO", "texto", "Card no HR | CONTRATOS (ID)", { ajuda: "O card do contrato da pessoa no funil HR | CONTRATOS. Vazio: o app acha o card pelo nome. O RH liga em Movimentações → a pessoa → \"Ligar card\"." }),
       ],
     },
     /* ---------------- 3.3.2 Feedbacks SCI ---------------- */
@@ -564,6 +569,34 @@
         c("retornoPares", "RETORNO_PARES", "textoLongo", "Retorno do RH sobre os pares", { ajuda: "Resumo em temas, sem nomes e sem trechos literais. Só com respostas suficientes." }),
         c("retornoParesEm", "RETORNO_PARES_EM", "data", "Retorno dos pares em"),
         c("retornoLideradosEm", "RETORNO_LIDERADOS_EM", "data", "Conversa do RH sobre os liderados em"),
+      ],
+    },
+
+    /* ---------------- Movimentações: a gestão unificada do RH (pedido do usuário, 03/12/2026; 59-movimentacoes.js) ----------------
+       Entradas e saídas vêm do funil HR | CONTRATOS, e as promoções aprovadas, do funil 77. Aqui fica o que o RH registra no
+       app. Tem salário: só o RH lê (permissão do CRM só para o RH; docs, seção 17). */
+    {
+      chave: "movimentacoes", nome: "Movimentações", modulo: "Movimentações", pai: "membros",
+      descricao: "O que o RH registra no histórico de cada pessoa: promoções, alterações salariais, mudanças de vínculo ou de função. Tem salário: só o RH lê. Responsável = quem registrou no RH.",
+      estagios: [
+        { codigo: "NEW", nome: "Registrada", cor: COR.azul },
+        { codigo: "SUCCESS", nome: "Conferida pelo RH", cor: COR.verde },
+        { codigo: "FAIL", nome: "Anulada", cor: COR.cinza },
+      ],
+      campos: [
+        c("tipo", "TIPO", "lista", "Tipo", { opcoes: OPCOES.tipoMovimentacao }),
+        c("vigencia", "VIGENCIA", "data", "Vale a partir de"),
+        c("de", "DE", "texto", "De", { ajuda: "O nível, o vínculo ou a função de antes." }),
+        c("para", "PARA", "texto", "Para", { ajuda: "O nível, o vínculo ou a função nova." }),
+        c("senioridade", "SENIORIDADE", "lista", "Senioridade nova", { opcoes: OPCOES.senioridade }),
+        c("funcao", "FUNCAO", "texto", "Função ou cargo novo (promoção)"),
+        c("salarioDe", "SALARIO_DE", "texto", "Salário anterior"),
+        c("salarioPara", "SALARIO_PARA", "texto", "Salário novo"),
+        c("motivoSalario", "MOTIVO_SALARIO", "lista", "Motivo da alteração salarial", { opcoes: OPCOES.motivoSalario }),
+        c("observacao", "OBSERVACAO", "textoLongo", "Observações"),
+        c("negocioId", "NEGOCIO_ID", "texto", "Card no HR | CONTRATOS (ID)"),
+        c("cardAtualizado", "CARD_ATUALIZADO", "simNao", "O app atualizou o card no HR | CONTRATOS", { ajuda: "Marcado quando o app gravou o valor novo (salário, bolsa ou vínculo) no card do contrato." }),
+        autor(),
       ],
     },
   ];

@@ -725,3 +725,31 @@ Mensagem do RH de 01/12/2026: "a partir do momento em que o contrato completa 12
    - **Saldos de 2026:** depois disso, o RH (ou a TI) lança os 16 saldos em Saldos → "Colar a lista do RH".
    - **Escopo `im` no webhook (obrigatório para os avisos):** o webhook de entrada da Vercel (`BITRIX_WEBHOOK_URL`) precisa ter o escopo **`im`** ("Chat e notificações"). Em 01/12/2026 ele tinha só `crm`, `department`, `user`, `imbot` e `im.import`, e a notificação de teste voltou `insufficient_scope`. Ou seja, **nenhum aviso do servidor estava chegando**: nem os avisos da 4.4, nem o aviso ao RH do Relatório do trimestre. Para corrigir, edite o webhook no Bitrix, marque "Chat e notificações" e salve. O endereço não muda.
 
+
+## 17. Movimentações: entradas, saídas, promoções e salário num lugar só, só para o RH (03/12/2026)
+
+Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, as saídas, as promoções, as alterações salariais e as outras mudanças de cada pessoa. Fica no menu "Movimentações", só na visão RH (`src/js/59-movimentacoes.js` e `src/js/69-ui-movimentacoes.js`).
+
+1. **De onde vem cada coisa:**
+   - **Entradas e saídas:** o funil de negócios **HR | CONTRATOS (categoria 7)**, que tem um card por contrato. O app lê a etapa, a data de entrada, a data de saída, o tipo e o motivo da saída, a forma de vínculo e o salário (ou a bolsa auxílio, no estágio). Nunca lê CPF, RG, endereço, estado civil nem os dados da faculdade. O app não cria nem encerra contratos.
+   - **Etapas:** a etapa perdida do funil conta como saída. As etapas do Academy e as canceladas ficam fora.
+   - **Promoções:** as aprovadas pelo app no funil 77 (seção 13).
+   - **O resto:** o RH registra em "Registrar movimentação": promoção, alteração salarial, mudança de vínculo, mudança de função ou área, ou outra. O registro fica na tabela do CRM nova "Gestão de Pessoas · Movimentações", filha de Membros.
+2. **Quem é quem:**
+   - **Como os cards se juntam:** pelo título, que é o nome da pessoa. Quem saiu e voltou tem dois cards e aparece uma vez só.
+   - **Ligação com o Membros:** primeiro pelo campo novo "Card no HR | CONTRATOS (ID)" (`NEGOCIO_CONTRATO`, em Membros). Com o campo vazio, a ligação é pelo nome.
+   - **O que não casou:** a aba Pessoas lista os cards em andamento sem pessoa no app e as pessoas ativas sem card. Quase sempre é o nome escrito diferente no Bitrix. O RH resolve em Movimentações → a pessoa → "Ligar card".
+3. **O que "Registrar movimentação" grava:**
+   - **Tabela Movimentações:** um item com tipo, vigência, de/para, salário anterior e novo, motivo, observações, o card do contrato e quem registrou.
+   - **Card do HR | CONTRATOS:** o valor atual, no formato que o funil já usa (salário com o valor por extenso; no estágio, a bolsa auxílio) e a forma de vínculo. A timeline do card recebe um comentário.
+   - **Membros:** nível, senioridade, função, modelo de contrato e a linha da aba Carreira. **O salário nunca vai para o Membros**, porque as lideranças leem essa tabela.
+   - **Opções:** a gravação no card e a no Membros são caixas do formulário, marcadas por padrão.
+   - **Excluir:** apagar uma movimentação não desfaz o que foi gravado no card nem no Membros.
+4. **Permissões (à mão, em CRM → Configurações → Permissões):**
+   - **Tabela Movimentações:** só o RH, com "Todos". Liderança, Coordenação, Membros e CEO ficam com "Nenhum", porque a tabela tem salário.
+   - **Funil 7 (HR | CONTRATOS):** o RH precisa de **Ler e Editar com "Todos"**. O app lê os cards com o login de quem usa e grava o valor novo no card. As lideranças não precisam de nada no funil 7 para o app, e não devem receber, porque o card tem salário e dados pessoais.
+   - **No app:** só a visão RH vê o menu e a rota; as outras visões veem "As movimentações ficam só com o RH". O servidor (`lib/contexto-servidor.js`) não lê a tabela.
+5. **Para ligar:**
+   - Um administrador roda Configuração → "Criar ou completar a estrutura", que cria a tabela Movimentações e o campo `NEGOCIO_CONTRATO` em Membros.
+   - O funil fica em Configuração → Cadastros → "Funil de contratos" (padrão 7).
+   - Sem a tabela, a tela mostra as entradas, as saídas e as promoções, e avisa que o registro precisa da estrutura.

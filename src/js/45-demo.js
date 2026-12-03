@@ -472,7 +472,55 @@
       ],
     };
 
-    return { usuarios, departamentos, config, registros: reg, vagas, offboarding };
+    /* Funil "HR | CONTRATOS" (categoria 7): um card por contrato, as listas já com o texto (como o repositório do Bitrix
+       devolve). Os códigos são os de GP.movimentacoes.CAMPOS. Casos: a Kátia tem outro sobrenome no card (liga pelo
+       primeiro e último nome), o Otávio foi estagiário e voltou como PJ (dois cards), a Nina não tem card, o Rodrigo
+       tem card e não está no app, a Bianca saiu sem data no card, e o card do ACADEMY fica de fora. */
+    const K = { entrada: "UF_CRM_1706447278", saida: "UF_CRM_1706447307", tipoSaida: "UF_CRM_1706447192", motivoSaida: "UF_CRM_1706447252",
+      vinculo: "UF_CRM_1711544741268", salario: "UF_CRM_1709728905494", extenso: "UF_CRM_1709728919438", bolsa: "UF_CRM_1709732583313" };
+    const contrato = (id, titulo, etapa, entrada, vinculo, extra) => Object.assign({ ID: id, TITLE: titulo, STAGE_ID: etapa, DATE_CREATE: (entrada || "2026-01-05") + "T10:00:00-03:00",
+      ASSIGNED_BY_ID: "6", [K.entrada]: entrada ? entrada + "T03:00:00+03:00" : "", [K.vinculo]: vinculo || "" }, extra || {});
+    const saiu = (saida, tipo, motivo) => ({ [K.saida]: saida + "T03:00:00+03:00", [K.tipoSaida]: tipo, [K.motivoSaida]: motivo });
+    const contratos = {
+      categoria: 7,
+      etapas: [
+        { id: "C7:NEW", nome: "Contratação do Funcionário", semantica: "" }, { id: "C7:UC_2FKXV9", nome: "Onboarding", semantica: "" },
+        { id: "C7:3", nome: "Funcionário em atuação", semantica: "" }, { id: "C7:UC_1CQK32", nome: "ACADEMY - Ativos", semantica: "" },
+        { id: "C7:UC_YMRX3N", nome: "ACADEMY", semantica: "" }, { id: "C7:WON", nome: "Contratado", semantica: "S" },
+        { id: "C7:LOSE", nome: "Desligamentos", semantica: "F" }, { id: "C7:15", nome: "Banido", semantica: "F" }, { id: "C7:UC_OPWR3I", nome: "Processo Cancelado", semantica: "F" },
+      ],
+      opcoesVinculo: ["Menor Aprendiz", "Estágio Voluntário", "Estágio Profissional", "CLT", "Associado", "Sócio", "PJ"],
+      negocios: [
+        contrato("7001", "Ana Ribeiro", "C7:3", "2024-03-11", "Associado", { [K.salario]: "R$4.200,00", [K.extenso]: "quatro mil e duzentos reais" }),
+        contrato("7002", "Bruno Teixeira", "C7:3", "2023-05-02", "PJ", { [K.salario]: "3800" }),
+        contrato("7003", "Daniela Rocha", "C7:UC_2FKXV9", "2026-08-27", "Associado", { [K.salario]: "R$3.500,00" }),
+        contrato("7004", "Eduardo Martins", "C7:3", "2022-01-10", "Associado", { [K.salario]: "R$5.100,00" }),
+        contrato("7005", "Fernanda Alves", "C7:3", "2025-10-20", "Estágio Profissional", { [K.bolsa]: "1300 (Hum mil e trezentos reais)" }),
+        contrato("7006", "Gustavo Pereira", "C7:NEW", "2026-10-06", "Associado", { [K.salario]: "R$4.800,00" }),
+        contrato("7007", "Igor Santos", "C7:3", "2021-02-01", "PJ", { [K.salario]: "R$6.900,00" }),
+        contrato("7008", "Júlia Freitas", "C7:3", "2024-06-03", "Associado", { [K.salario]: "3.300,00" }),
+        contrato("7009", "Kátia Freire Moraes", "C7:3", "2023-09-11", "Associado", { [K.salario]: "R$4.000,00" }),
+        contrato("7010", "Leonardo Dias", "C7:3", "2022-08-01", "PJ", { [K.salario]: "R$5.600,00" }),
+        contrato("7011", "Mariana Castro", "C7:3", "2023-03-06", ""),
+        contrato("7012", "Otávio Ramos", "C7:LOSE", "2023-02-01", "Estágio Profissional", Object.assign(saiu("2024-12-20", "Voluntário", "Jornada Acadêmica"), { [K.bolsa]: "1100 (Hum mil e cem reais)" })),
+        contrato("7013", "Otávio Ramos", "C7:3", "2025-01-13", "PJ", { [K.salario]: "R$3.900,00" }),
+        contrato("7014", "Rodrigo Nunes", "C7:3", "2026-09-01", "PJ", { [K.salario]: "R$4.500,00" }),
+        contrato("7021", "Paulo Viana", "C7:LOSE", "2022-05-02", "Associado", saiu("2026-08-29", "Involuntário", "Corte de Custos")),
+        contrato("7022", "Clara Neves", "C7:LOSE", "2024-02-05", "Associado", saiu("2026-03-31", "Involuntário", "Baixo Desempenho")),
+        contrato("7023", "Sérgio Lopes", "C7:LOSE", "2021-07-01", "PJ", saiu("2025-11-14", "Voluntário", "Outra Proposta Profissional")),
+        contrato("7024", "Tiago Moura", "C7:LOSE", "2025-03-10", "Estágio Profissional", saiu("2026-06-30", "Voluntário", "Motivações Pessoais")),
+        contrato("7025", "Renata Alves", "C7:LOSE", "2026-02-02", "Associado", saiu("2026-05-15", "Involuntário", "Inadequação Cultura")),
+        contrato("7026", "Bianca Reis", "C7:15", "2024-04-01", ""),
+        contrato("7027", "Aluno do Academy", "C7:UC_1CQK32", "", ""),
+      ],
+    };
+    // o que o RH já registrou no app: o reajuste e a promoção da Ana (a promoção também está na aba Carreira dela)
+    add("movimentacoes", { titulo: "Promoção · Ana Ribeiro", membroId: "1", responsavel: "6", autor: "6", tipo: "Promoção", vigencia: "2025-12-15", de: "Analista I", para: "Analista II",
+      senioridade: "Pleno", criadoEm: "2025-12-15T15:00:00-03:00" });
+    add("movimentacoes", { titulo: "Alteração salarial · Ana Ribeiro", membroId: "1", responsavel: "6", autor: "6", tipo: "Alteração salarial", vigencia: "2026-04-01",
+      salarioDe: "R$ 3.800,00", salarioPara: "R$ 4.200,00", motivoSalario: "Reajuste anual", negocioId: "7001", cardAtualizado: true, criadoEm: "2026-04-01T11:00:00-03:00" });
+
+    return { usuarios, departamentos, config, registros: reg, vagas, offboarding, contratos };
   }
 
   /** Repositório em memória com a interface de GP.bitrix.criarRepositorio() */
@@ -546,6 +594,7 @@
       abrirCard: () => {},
       abrirNegocio: () => {},
       offboarding: async () => copia(d.offboarding),
+      contratos: async () => { await atraso(); return copia(d.contratos); },
       /** Formulários do app: o card entra no funil em memória (vagas ou offboarding), na primeira etapa */
       camposNegocio: async () => ({}),
       negociosCriados: [],
@@ -565,7 +614,7 @@
       negociosAtualizados: [],
       atualizarNegocio: async function (id, o2) {
         await atraso();
-        const n = d.vagas.negocios.concat(d.offboarding.negocios).find((x) => x.ID === String(id));
+        const n = d.vagas.negocios.concat(d.offboarding.negocios, d.contratos.negocios).find((x) => x.ID === String(id));
         if (!n) throw { descricao: "card " + id + " não encontrado" };
         Object.assign(n, o2.campos || {}, { DATE_MODIFY: agora() }, o2.estagio ? { STAGE_ID: o2.estagio } : {}, o2.responsavel ? { ASSIGNED_BY_ID: String(o2.responsavel) } : {});
         this.negociosAtualizados.push({ id: String(id), campos: o2.campos || {}, estagio: o2.estagio || "", responsavel: o2.responsavel ? String(o2.responsavel) : "" });

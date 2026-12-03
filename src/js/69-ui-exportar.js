@@ -173,5 +173,5 @@
   };
 
   GP.telas = GP.telas || {};
-  GP.telas.exportar = { abaExportar, CONJUNTOS, csv, linhasDoPeriodo };
+  GP.telas.exportar = { abaExportar, CONJUNTOS, csv, linhasDoPeriodo, baixar };
 })(window);

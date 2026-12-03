@@ -8,7 +8,8 @@ App local do Bitrix24 (`amorimglobal.bitrix24.com.br`) onde cada liderança exec
 
 ## Arquitetura: o servidor só entrega a página
 
-- **Dados:** 12 processos inteligentes nativos: os 10 de registros da equipe ("Gestão de Pessoas · Membros", "· Feedbacks SCI", "· 1:1 mensais", "· Ciclo trimestral", "· Planos de alinhamento de resultados", "· Encerramentos de contrato", "· Onboarding", "· Leituras de entrega", "· Planejamento da função", "· Avaliações de finalistas"), mais "· Férias e ausências" e "· Feriados" (04/11/2026), agrupados na solução automatizada "Gestão de Pessoas". Dois funis de negócios são lidos, e desde 04/11/2026 também recebem os cards dos formulários do app:
+- **Dados:** 12 processos inteligentes nativos: os 10 de registros da equipe ("Gestão de Pessoas · Membros", "· Feedbacks SCI", "· 1:1 mensais", "· Ciclo trimestral", "· Planos de alinhamento de resultados", "· Encerramentos de contrato", "· Onboarding", "· Leituras de entrega", "· Planejamento da função", "· Avaliações de finalistas"), mais "· Férias e ausências" e "· Feriados" (04/11/2026), agrupados na solução automatizada "Gestão de Pessoas". Depois vieram as "Revisões semanais", as 5 da Revisão de Progresso e "· Movimentações" (03/12/2026): são 19 no `20-schema.js`. Três funis de negócios são lidos. O 77 e o 79, desde 04/11/2026, também recebem os cards dos formulários do app:
+  - **HR | CONTRATOS (categoria 7, 03/12/2026):** um card por contrato (entrada, saída, vínculo, salário). Só a tela Movimentações lê, só na visão RH, e grava o valor atual quando o RH registra uma movimentação (docs, seção 17).
   - **HR | Requisição de Vagas (categoria 77):** as vagas. O "Solicitar vaga" do Recrutamento cria o card.
   - **HR | Offboarding (categoria 79, 29/10/2026):** a esteira das solicitações de encerramento, criada por `amorim-api/offboarding-bitrix`. Só o RH lê. O "Solicitar encerramento" do Offboarding cria o card e grava na timeline dele o histórico do membro (feedbacks SCI, 1:1 mensais e planos de melhoria).
 - **Formulários de vaga e de encerramento (04/11/2026):** são os antigos formulários CRM do Bitrix (o 259 e o da Luciele), com as mesmas perguntas, feitos no app (`52-formularios.js` + `60-ui-formulario.js`). O card nasce com quem pede como responsável, recebe o histórico e passa ao responsável do funil (Configuração → Parâmetros; vazio, o primeiro do RH). Por isso a liderança precisa de Ler, Adicionar e Editar "Próprios" nos funis 77 e 79 (docs, seção 4). Listas vão pelo texto da opção, que o repositório troca pelo ID lido do `crm.item.fields` do negócio (entityTypeId 2).
@@ -70,6 +71,8 @@ src/js/56-semanal.js  revisões semanais do WhatsApp: quem é quem (telefone, no
 src/js/57-revisao-matriz.js  GERADO por tools/revisao-matriz.js a partir do protótipo do RH: 40 cargos (KPIs e competências) e o glossário. Não edite à mão; não leia inteiro (179 KB)  [Node + navegador]
 src/js/58-revisao.js  Revisão de Progresso: ciclo e regras, quem participa, o que falta no formulário, mínimo das competências, ajustes, quem avalia quem na 360°, relatório com os mínimos, avisos do sino  [Node + navegador]
 src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (com a entrega por anexo, 23/11/2026), abertura do ciclo, revisão de um membro (avaliação, calibração, devolutiva), autoavaliação, 360°, retornos, relatório 360°, matrizes, formulários (só leitura)
+src/js/59-movimentacoes.js  Movimentações (03/12/2026): campos do funil HR | CONTRATOS, juntar os cards por pessoa e ligar ao Membros, linha do tempo, resumo do ano, o plano do registro (item, card, Membros), salário por extenso, CSV  [Node + navegador]
+src/js/69-ui-movimentacoes.js telas das Movimentações, só do RH (#/movimentacoes, #/movimentacoes/pessoas, #/movimentacoes/pessoa/<chave>): lista com filtros, pessoas e conferência, linha do tempo, "Registrar movimentação", "Ligar card"
 src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista/paraTexto) e como cada link abre (comoAbre)  [Node + navegador]
 src/js/68-ui-saldo.js  saldo de pausa remunerada: "Sua pausa remunerada" em Férias e a tela do RH (#/ferias/saldos) com editar e colar a lista
 src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
@@ -92,7 +95,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 225 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 237 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -224,6 +227,18 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **No mesmo dia:** as 7 férias agendadas da mensagem do RH foram registradas no portal (itens 5 a 17 de "Férias e ausências", já aprovados) pelo webhook do app.
   - **Achado:** o webhook do servidor não tinha o escopo `im`. Todo `im.notify.system.add` do servidor voltava `insufficient_scope`, incluindo os avisos da 4.4 e o aviso do Relatório do trimestre. Falta o administrador marcar "Chat e notificações" no webhook.
   - **Falta no portal:** "Criar ou completar a estrutura" (cria `SALDO_DIAS`, `SALDO_ATE` e `SALDO_EM`), e depois lançar os 16 saldos de 2026 com prazo 30/06/2027.
+- **03/12/2026, Movimentações (pedido do usuário para a Luciele: "Ferramenta de Gestão unificada de colaboradores", docs seção 17):**
+  - **Escolhas do usuário:** consultar e registrar; tabela nova mais o card do funil 7; salário só para o RH.
+  - **O que mostra:** entradas e saídas do funil HR | CONTRATOS (categoria 7, `cfg.contratos.categoria`), as promoções aprovadas no funil 77 e o que o RH registra na tabela "Movimentações", filha de Membros. Há a lista do ano com números e "Saídas por motivo", as pessoas com a conferência e a linha do tempo de cada pessoa. Só a visão RH vê; o membro tem o botão "Movimentações" no card, também só para o RH.
+  - **Quem é quem:** `M.montar` junta os cards pelo título (o nome; quem voltou tem dois cards) e liga ao Membros pelo `negocioContrato` ou pelo nome (`acharPorNome`, mais estrito para quem saiu). O que não casou aparece em Pessoas, e o RH resolve com "Ligar card".
+  - **Funil 7:** é lido no navegador (`repo.contratos`), só com os campos de `M.SELECT`. Os dados pessoais do card (CPF, RG, endereço) nunca são pedidos, e um teste confere isso.
+  - **Registrar** (`M.planoRegistro`): cria o item e grava o valor atual no card (salário com extenso, ou a bolsa no estágio, e a forma de vínculo) por `repo.atualizarNegocio`, com um comentário. No Membros grava nível, senioridade, função, contrato e a linha da Carreira, nunca o salário. Uma falha parcial vira aviso, e `cardAtualizado` diz se o card foi gravado.
+  - **Privacidade:** `lib/contexto-servidor.js` não lê a tabela.
+  - **Conferido no portal em 03/12/2026 (só leitura):** 3 cards ativos sem pessoa no app e 9 pessoas ativas sem card.
+  - **Falta no portal:**
+    - "Criar ou completar a estrutura" (cria a tabela e o `NEGOCIO_CONTRATO`);
+    - permissão da tabela só para o RH;
+    - o RH com Ler e Editar "Todos" no funil 7.
 - **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"):**
   - **O que é:** a base de conhecimento "Políticas Internas" do Bitrix (site 35, `/knowledge/politicasinternas/`) como item do menu para todas as visões, inclusive membro e CEO (`ROTAS_MEMBRO`, `ROTAS_CEO`). A base exige o login do Bitrix e manda `x-frame-options: SAMEORIGIN`, então não dá para embutir; o conteúdo dela é um bloco HTML com links para PDFs no Google Drive e para o formulário de tickets (`*.bitrix24.site`).
   - **A lista fica em `gp_config.politicas`** (Configuração → Cadastros → Políticas internas, uma linha por item: `Categoria | Título | link`, `# Grupo` abre um grupo), **nunca no código**: o repositório é público e o link do Drive abre para quem tiver o endereço.

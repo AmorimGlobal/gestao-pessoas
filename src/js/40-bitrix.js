@@ -104,6 +104,23 @@
     "UF_CRM_OFF_FEEDBACKS", "UF_CRM_OFF_ANEXOS", "UF_CRM_OFF_SUCESSOR", "UF_CRM_OFF_REPOSICAO", "UF_CRM_OFF_RISCOS", "UF_CRM_OFF_RISCO_OUT",
     "UF_CRM_OFF_DATA_DES", "UF_CRM_OFF_DATA_EFET"];
 
+  /** Troca o ID das listas dos cards (crm.deal.list) pelo texto da opção, lido do crm.deal.fields. Lista de várias
+      escolhas vira lista de textos. Opção que o Bitrix não devolveu fica como veio. */
+  function listasPeloTexto(negocios, campos, codigos) {
+    const textos = {};
+    codigos.forEach(function (k) {
+      const f = campos && campos[k];
+      if (f && Array.isArray(f.items)) { textos[k] = {}; f.items.forEach(function (i) { textos[k][String(i.ID)] = i.VALUE; }); }
+    });
+    const texto = function (k, v) { return textos[k][String(v)] || v; };
+    negocios.forEach(function (n) {
+      Object.keys(textos).forEach(function (k) {
+        if (Array.isArray(n[k])) n[k] = n[k].map(function (v) { return texto(k, v); });
+        else if (n[k] !== undefined && n[k] !== null && n[k] !== "" && n[k] !== false) n[k] = texto(k, n[k]);
+      });
+    });
+  }
+
   function semPermissao(e) {
     return !!e && (e.codigo === "ACCESS_DENIED" || /access denied|not allowed|permission|acesso negado/i.test(String(e.descricao || e.message || "")));
   }
@@ -551,21 +568,27 @@
           }),
           bx("crm.deal.fields", {}).catch(function () { return {}; }),
         ]);
-        const textos = {};
-        CAMPOS_OFFBOARDING.forEach(function (k) {
-          const f = campos && campos[k];
-          if (f && Array.isArray(f.items)) { textos[k] = {}; f.items.forEach(function (i) { textos[k][String(i.ID)] = i.VALUE; }); }
-        });
-        const texto = function (k, v) { return textos[k][String(v)] || v; };
-        negocios.forEach(function (n) {
-          Object.keys(textos).forEach(function (k) {
-            if (Array.isArray(n[k])) n[k] = n[k].map(function (v) { return texto(k, v); });
-            else if (n[k] !== undefined && n[k] !== null && n[k] !== "" && n[k] !== false) n[k] = texto(k, n[k]);
-          });
-        });
+        listasPeloTexto(negocios, campos, CAMPOS_OFFBOARDING);
         return { etapas: reg.etapasDoFunil(etapas), negocios };
       },
       abrirNegocio: function (id) { if (BX24.openPath) BX24.openPath("/crm/deal/details/" + id + "/"); },
+
+      /* ---------- movimentações: funil "HR | CONTRATOS" (gestão unificada do RH, 03/12/2026) ---------- */
+      /** Os cards de contrato, só com o que a tela de Movimentações usa (GP.movimentacoes.SELECT): os dados pessoais do
+          card (CPF, RG, endereço...) não são lidos. As listas chegam com o texto da opção. Só o RH chama. */
+      contratos: async function (categoria) {
+        const cat = Number(categoria);
+        const M = GP.movimentacoes;
+        if (!cat) return { etapas: [], negocios: [], opcoesVinculo: [], categoria: 0 };
+        const [etapas, negocios, campos] = await Promise.all([
+          bx("crm.dealcategory.stage.list", { id: cat }),
+          bxTudo("crm.deal.list", { filter: { CATEGORY_ID: cat }, order: { ID: "ASC" }, select: M.SELECT }),
+          bx("crm.deal.fields", {}).catch(function () { return {}; }),
+        ]);
+        listasPeloTexto(negocios, campos, M.LISTAS.map(function (k) { return M.CAMPOS[k]; }));
+        const fv = campos && campos[M.CAMPOS.vinculo];
+        return { etapas: reg.etapasDoFunil(etapas), negocios, categoria: cat, opcoesVinculo: fv && Array.isArray(fv.items) ? fv.items.map(function (i) { return i.VALUE; }) : [] };
+      },
 
       /* ---------- formulários do app: o card nos funis 77 e 79 (04/11/2026) ---------- */
       /** Os campos do negócio pelo código (upperName), com as opções das listas. A tela chama ao abrir o

@@ -97,6 +97,7 @@
       c.campo({ nome: "prazoLeitura", rotulo: "Prazo da leitura de entrega (dias)", tipo: "numero", valor: (cfg.parametros || {}).prazoLeitura || 7 }) + "</div>" +
       '<div class="linha-campos">' + c.campo({ nome: "categoriaVagas", rotulo: "Funil de vagas (CATEGORY_ID dos negócios)", tipo: "numero", valor: (cfg.recrutamento || {}).categoria || 77, ajuda: "Hoje: HR | Requisição de Vagas (77). Troque quando o funil de R&S existir." }) +
       c.campo({ nome: "categoriaOffboarding", rotulo: "Funil de offboarding (CATEGORY_ID dos negócios)", tipo: "numero", valor: (cfg.offboarding || {}).categoria || 79, ajuda: "HR | Offboarding (79), criado em 29/10/2026. É a esteira das solicitações de encerramento." }) + "</div>" +
+      '<div class="linha-campos">' + c.campo({ nome: "categoriaContratos", rotulo: "Funil de contratos (CATEGORY_ID dos negócios)", tipo: "numero", valor: (cfg.contratos || {}).categoria || 7, ajuda: "HR | CONTRATOS (7). As entradas e as saídas da tela Movimentações, só do RH." }) + "</div>" +
       '<div class="linha-campos">' + c.campo({ nome: "respVagas", rotulo: "Quem fica com as vagas novas", tipo: "lista", opcoes: pessoas, valor: (cfg.recrutamento || {}).responsavel || rh0, opcional: true, ajuda: "Responsável pelo card que o formulário de vaga cria. Vazio: a primeira pessoa do RH em Papéis." }) +
       c.campo({ nome: "respOffboarding", rotulo: "Quem fica com as solicitações de encerramento", tipo: "lista", opcoes: pessoas, valor: (cfg.offboarding || {}).responsavel || rh0, opcional: true, ajuda: "Responsável pelo card que o formulário de encerramento cria na esteira. Vazio: a primeira pessoa do RH em Papéis." }) + "</div></div>" +
       '<div class="grupo-form"><div class="rotulo-grupo">Glossário de competências comportamentais</div>' +
@@ -289,6 +290,7 @@
     cfg.parametros = { carencia1a1: Number(d.carencia1a1) || 7, prazoLeitura: Number(d.prazoLeitura) || 7 };
     cfg.recrutamento = { categoria: Number(d.categoriaVagas) || 77, responsavel: String(d.respVagas || "") };
     cfg.offboarding = { categoria: Number(d.categoriaOffboarding) || 79, responsavel: String(d.respOffboarding || "") };
+    cfg.contratos = { categoria: Number(d.categoriaContratos) || 7 };
     cfg.competencias = lerCompetencias(d.competencias);
     cfg.politicas = GP.politicas.lerLista(d.politicas);
     gravarConfig(cfg, el, "Cadastros salvos. Recarregue o app para aplicar os funis.");
@@ -411,10 +413,10 @@
     const cfg = Object.assign({}, atual);
     if (novo.processos) Object.assign(cfg, { processos: novo.processos, solucaoId: novo.solucaoId, provisionadoEm: novo.provisionadoEm });
     // papéis, feriados, links e parâmetros: entra só o que veio no arquivo
-    ["papeis", "feriadosLocais", "links", "parametros", "recrutamento", "offboarding"].forEach((k) => { if (novo[k] && typeof novo[k] === "object") cfg[k] = Object.assign({}, atual[k] || {}, novo[k]); });
+    ["papeis", "feriadosLocais", "links", "parametros", "recrutamento", "offboarding", "contratos"].forEach((k) => { if (novo[k] && typeof novo[k] === "object") cfg[k] = Object.assign({}, atual[k] || {}, novo[k]); });
     if (Array.isArray(novo.niveis)) cfg.niveis = novo.niveis;
     if (Array.isArray(novo.competencias)) cfg.competencias = novo.competencias.filter((x) => x && x.nome);
-    if (!novo.processos && !["papeis", "feriadosLocais", "links", "parametros", "recrutamento", "offboarding", "niveis", "competencias"].some((k) => novo[k])) { ui.erroNoPainel("Nada para importar: o JSON não tem processos, papéis, feriados, níveis, links nem parâmetros."); return; }
+    if (!novo.processos && !["papeis", "feriadosLocais", "links", "parametros", "recrutamento", "offboarding", "contratos", "niveis", "competencias"].some((k) => novo[k])) { ui.erroNoPainel("Nada para importar: o JSON não tem processos, papéis, feriados, níveis, links nem parâmetros."); return; }
     gravarConfig(cfg, el, "Configuração importada. Recarregue o app.");
   };
 })(window);
