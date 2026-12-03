@@ -71,8 +71,8 @@ src/js/56-semanal.js  revisões semanais do WhatsApp: quem é quem (telefone, no
 src/js/57-revisao-matriz.js  GERADO por tools/revisao-matriz.js a partir do protótipo do RH: 40 cargos (KPIs e competências) e o glossário. Não edite à mão; não leia inteiro (179 KB)  [Node + navegador]
 src/js/58-revisao.js  Revisão de Progresso: ciclo e regras, quem participa, o que falta no formulário, mínimo das competências, ajustes, quem avalia quem na 360°, relatório com os mínimos, avisos do sino  [Node + navegador]
 src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (com a entrega por anexo, 23/11/2026), abertura do ciclo, revisão de um membro (avaliação, calibração, devolutiva), autoavaliação, 360°, retornos, relatório 360°, matrizes, formulários (só leitura)
-src/js/59-movimentacoes.js  Movimentações (03/12/2026): campos do funil HR | CONTRATOS, juntar os cards por pessoa e ligar ao Membros, linha do tempo, resumo do ano, o plano do registro (item, card, Membros), salário por extenso, CSV  [Node + navegador]
-src/js/69-ui-movimentacoes.js telas das Movimentações, só do RH (#/movimentacoes, #/movimentacoes/pessoas, #/movimentacoes/pessoa/<chave>): lista com filtros, pessoas e conferência, linha do tempo, "Registrar movimentação", "Ligar card"
+src/js/59-movimentacoes.js  Movimentações (03/12/2026): campos do funil HR | CONTRATOS, juntar os cards por pessoa e ligar ao Membros, linha do tempo, resumo do ano, o registro completo (grupos marcados, % de reajuste, nível seguinte, editar) e o plano dele (item, card, Membros), salário por extenso, CSV  [Node + navegador]
+src/js/69-ui-movimentacoes.js telas das Movimentações, só do RH (#/movimentacoes, #/movimentacoes/pessoas, #/movimentacoes/pessoa/<chave>): lista com filtros (Ativos/Saíram/Todos em c.chips), pessoas e conferência, linha do tempo, "Registrar movimentação" e "Editar", documentos, "Ligar card"
 src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista/paraTexto) e como cada link abre (comoAbre)  [Node + navegador]
 src/js/68-ui-saldo.js  saldo de pausa remunerada: "Sua pausa remunerada" em Férias e a tela do RH (#/ferias/saldos) com editar e colar a lista
 src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
@@ -95,7 +95,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 237 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 240 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -234,6 +234,13 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Funil 7:** é lido no navegador (`repo.contratos`), só com os campos de `M.SELECT`. Os dados pessoais do card (CPF, RG, endereço) nunca são pedidos, e um teste confere isso.
   - **Registrar** (`M.planoRegistro`): cria o item e grava o valor atual no card (salário com extenso, ou a bolsa no estágio, e a forma de vínculo) por `repo.atualizarNegocio`, com um comentário. No Membros grava nível, senioridade, função, contrato e a linha da Carreira, nunca o salário. Uma falha parcial vira aviso, e `cardAtualizado` diz se o card foi gravado.
   - **Privacidade:** `lib/contexto-servidor.js` não lê a tabela.
+  - **Registro completo (mesmo dia, depois do primeiro uso: "achei pouca feature para registrar aumento de salário, mudança de cargo"; o usuário escolheu só esse pacote, sem reajuste em lote, evolução salarial nem quadro por cargo):**
+    - Um registro muda nível e senioridade, função, vínculo e salário juntos. As caixas são `m_nivel`, `m_funcao`, `m_vinculo` e `m_salario`, e o tipo marca as do `PADRAO_DO_TIPO`. Só o que está marcado vai para o item; ao editar, o grupo desmarcado fica vazio.
+    - O salário vai pelo valor ou pelo % (`aplicarPct`, `reajuste`), com a conta ao vivo no evento `input`, sem redesenhar. O nível sai de `config.niveis`, com o seguinte sugerido (`proximoNivel`) e "Outro" (`OUTRO_NIVEL`).
+    - Documentos ficam no campo `anexos` do item. O input do arquivo fica fora da parte que redesenha, para não perder o arquivo escolhido.
+    - "Editar" usa `itemParaForm`, que também lê os itens antigos em "De"/"Para". A correção não troca responsável nem autor, não escreve na Carreira, e só grava no card e no Membros se o RH marcar.
+    - Os campos novos são `nivelDe/nivelPara`, `senioridadeDe`, `funcaoDe` e `vinculoDe/vinculoPara` (`CAMPOS_REGISTRO`). Sem eles no Bitrix, a tela não registra e pede "Criar ou completar".
+    - **A entrada:** a linha do tempo mostra a entrada com o vínculo de antes da primeira mudança de vínculo pelo app, porque o card guarda o vínculo de hoje.
   - **Conferido no portal em 03/12/2026 (só leitura):** 3 cards ativos sem pessoa no app e 9 pessoas ativas sem card.
   - **Falta no portal:**
     - "Criar ou completar a estrutura" (cria a tabela e o `NEGOCIO_CONTRATO`);

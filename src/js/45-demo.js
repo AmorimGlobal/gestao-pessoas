@@ -515,8 +515,9 @@
       ],
     };
     // o que o RH já registrou no app: o reajuste e a promoção da Ana (a promoção também está na aba Carreira dela)
-    add("movimentacoes", { titulo: "Promoção · Ana Ribeiro", membroId: "1", responsavel: "6", autor: "6", tipo: "Promoção", vigencia: "2025-12-15", de: "Analista I", para: "Analista II",
-      senioridade: "Pleno", criadoEm: "2025-12-15T15:00:00-03:00" });
+    add("movimentacoes", { titulo: "Promoção · Ana Ribeiro", membroId: "1", responsavel: "6", autor: "6", tipo: "Promoção", vigencia: "2025-12-15", nivelDe: "Analista I", nivelPara: "Analista II",
+      senioridadeDe: "Júnior", senioridade: "Pleno", salarioDe: "R$ 3.400,00", salarioPara: "R$ 3.800,00", motivoSalario: "Promoção", negocioId: "7001", cardAtualizado: true,
+      anexos: [{ id: 901, nome: "Carta de promoção - Ana Ribeiro.pdf" }], criadoEm: "2025-12-15T15:00:00-03:00" });
     add("movimentacoes", { titulo: "Alteração salarial · Ana Ribeiro", membroId: "1", responsavel: "6", autor: "6", tipo: "Alteração salarial", vigencia: "2026-04-01",
       salarioDe: "R$ 3.800,00", salarioPara: "R$ 4.200,00", motivoSalario: "Reajuste anual", negocioId: "7001", cardAtualizado: true, criadoEm: "2026-04-01T11:00:00-03:00" });
 

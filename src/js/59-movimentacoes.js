@@ -45,12 +45,22 @@
   const VINCULOS = ["Estágio Profissional", "Estágio Voluntário", "Menor Aprendiz", "CLT", "Associado", "Sócio", "PJ"];
   const TIPOS = ["Promoção", "Alteração salarial", "Mudança de vínculo", "Mudança de função ou área", "Outra"];
   const SITUACAO = { ativo: "Ativo", contratacao: "Em contratação", encerramento: "Em encerramento", saiu: "Saiu" };
+  /* O registro completo (pedido do usuário, 03/12/2026): um registro muda junto o que precisar. O tipo só classifica e
+     decide o que vem marcado; o RH marca o resto. No formulário, cada grupo é a caixa "m_<grupo>". */
+  const MUDANCAS = ["nivel", "funcao", "vinculo", "salario"];
+  const ROTULO_MUDANCA = { nivel: "Nível e senioridade", funcao: "Função ou área", vinculo: "Vínculo", salario: "Salário" };
+  const PADRAO_DO_TIPO = { "Promoção": ["nivel", "salario"], "Alteração salarial": ["salario"], "Mudança de vínculo": ["vinculo"], "Mudança de função ou área": ["funcao"], "Outra": [] };
+  /** Os campos da tabela que o registro completo usa: sem eles no Bitrix, o registro não grava (falta "Criar ou completar") */
+  const CAMPOS_REGISTRO = ["nivelDe", "nivelPara", "senioridadeDe", "funcaoDe", "vinculoDe", "vinculoPara"];
+  /** O valor da lista de níveis que abre o campo de texto livre */
+  const OUTRO_NIVEL = "__outro";
 
   /* ================================================================ textos e valores */
   const texto = (v) => (v === undefined || v === null || v === false ? "" : String(v).replace(/\s+/g, " ").trim());
   const dia = (v) => { const s = String(v || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""; };
   const fmt = (iso) => { const d = dia(iso); return d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : ""; };
   const normalizar = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const mesmoTexto = (a, b) => normalizar(a) === normalizar(b);
 
   /** O valor em reais de um texto do card: "R$3.500,00", "3500", "3.500", "1300 (Hum mil e trezentos reais)" -> número; sem número, null */
   function valorDinheiro(v) {
@@ -106,6 +116,37 @@
     return partes.length ? partes.join(" e ") : "zero reais";
   }
   const maiuscula = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+  const centavos = (n) => Math.round(n * 100) / 100;
+
+  /* ---------------- reajuste em % ---------------- */
+  /** "10,5" / "10.5%" / "-3" -> 10.5; sem número, null */
+  function lerPct(v) {
+    const m = /-?\d+(?:[.,]\d+)?/.exec(String(v === undefined || v === null ? "" : v).replace(/\s+/g, ""));
+    return m ? Number(m[0].replace(",", ".")) : null;
+  }
+  /** 10.456 -> "+10,5%"; 10 -> "+10%" */
+  function fmtPct(n) {
+    if (n === null || n === undefined || !isFinite(n)) return "";
+    const s = Math.abs(n).toFixed(1).replace(".", ",").replace(/,0$/, "");
+    return (n > 0.04 ? "+" : n < -0.04 ? "-" : "") + s + "%";
+  }
+  /** De um valor para outro: { dif, pct }; null quando falta um dos dois */
+  function reajuste(de, para) {
+    const a = typeof de === "number" ? de : valorDinheiro(de), b = typeof para === "number" ? para : valorDinheiro(para);
+    if (!(a > 0) || !(b > 0)) return null;
+    return { dif: centavos(b - a), pct: ((b - a) / a) * 100 };
+  }
+  /** O valor novo por um %: (3800, 10) -> 4180, arredondado no centavo */
+  function aplicarPct(de, pct) {
+    const a = typeof de === "number" ? de : valorDinheiro(de);
+    if (!(a > 0) || pct === null || pct === undefined || !isFinite(pct)) return null;
+    return centavos(a * (1 + pct / 100));
+  }
+  /** "+ R$ 380,00 (+10%)" */
+  function textoReajuste(de, para) {
+    const r = reajuste(de, para);
+    return r ? (r.dif < 0 ? "- " : "+ ") + fmtReais(Math.abs(r.dif)) + " (" + fmtPct(r.pct) + ")" : "";
+  }
 
   const ehEstagio = (vinculo) => /est[aá]gio|aprendiz/i.test(String(vinculo || ""));
   /** A Forma de Vínculo do card no "Modelo de contrato" do Membros (Associado, PJ, Estágio); "" quando não há par */
@@ -170,10 +211,46 @@
       campo: em que campo do card o valor fica ("salario" ou "bolsa", a do estágio) */
   function salarioDe(p) {
     const n = p.atual;
-    if (n && n.salario) return { texto: n.salario, valor: valorDinheiro(n.salario), campo: "salario", fonte: "card" };
-    if (n && n.bolsa) return { texto: n.bolsa, valor: valorDinheiro(n.bolsa), campo: "bolsa", fonte: "card" };
+    // no estágio vale a bolsa (o salário de um contrato anterior pode ter ficado no card); fora dele, o salário
+    const ordem = n && ehEstagio(n.vinculo) ? ["bolsa", "salario"] : ["salario", "bolsa"];
+    for (const campo of ordem) if (n && n[campo]) return { texto: n[campo], valor: valorDinheiro(n[campo]), campo, fonte: "card" };
     const ult = p.eventos.filter((e) => e.salarioPara).slice(-1)[0];
     return { texto: ult ? ult.salarioPara : "", valor: ult ? valorDinheiro(ult.salarioPara) : null, campo: ehEstagio(p.vinculo) ? "bolsa" : "salario", fonte: ult ? "app" : "" };
+  }
+  /** O que um item da tabela mudou: { nivel, senioridade, funcao, vinculo, salario, outro }, cada um { de, para }, só os
+      que têm valor. Os itens de antes do registro completo guardavam a mudança em "de"/"para", conforme o tipo. */
+  function mudancasDoItem(it) {
+    const t = (k) => texto(it[k]);
+    const m = {};
+    const por = (k, de, para) => { if (de || para) m[k] = { de: de || "", para: para || "" }; };
+    const legado = !CAMPOS_REGISTRO.some((k) => t(k)) && !!(t("de") || t("para"));
+    if (!legado) {
+      por("nivel", t("nivelDe"), t("nivelPara"));
+      por("funcao", t("funcaoDe"), t("funcao"));
+      por("vinculo", t("vinculoDe"), t("vinculoPara"));
+    } else if (it.tipo === "Promoção") { por("nivel", t("de"), t("para")); por("funcao", "", t("funcao")); }
+    else if (it.tipo === "Mudança de vínculo") por("vinculo", t("de"), t("para"));
+    else if (it.tipo === "Mudança de função ou área") por("funcao", t("de"), t("para"));
+    else por("outro", t("de"), t("para"));
+    if (t("senioridade") && t("senioridade") !== t("senioridadeDe")) por("senioridade", t("senioridadeDe"), t("senioridade"));
+    por("salario", t("salarioDe"), t("salarioPara"));
+    return m;
+  }
+  const ROTULO_CURTO = { nivel: "nível", senioridade: "senioridade", funcao: "função", vinculo: "vínculo", salario: "salário", outro: "" };
+  /** As mudanças de um evento em texto: ["nível: Analista I → Analista II", "salário: R$ 3.800,00 → R$ 4.200,00 (+10,5%, Mérito)"] */
+  function descreverMudancas(e) {
+    const m = (e && e.mud) || {};
+    return ["nivel", "senioridade", "funcao", "vinculo", "outro", "salario"].filter((k) => m[k]).map((k) => {
+      const x = m[k];
+      const rot = ROTULO_CURTO[k] ? ROTULO_CURTO[k] + ": " : "";
+      let s = rot + (x.de ? x.de + " → " : "") + (x.para || "—");
+      if (k === "salario") {
+        const r = reajuste(x.de, x.para);
+        const extra = [r ? fmtPct(r.pct) : "", e.motivo || ""].filter(Boolean).join(", ");
+        if (extra) s += " (" + extra + ")";
+      }
+      return s;
+    });
   }
   // do mais antigo (linha do tempo da pessoa) ou do mais novo (lista geral); sem data, sempre no fim
   const ordemEvento = (a, b, novoPrimeiro) => (a.data === b.data ? 0 : !a.data ? 1 : !b.data ? -1 : (a.data < b.data) === !novoPrimeiro ? -1 : 1);
@@ -268,18 +345,33 @@
     (o.promocoes || []).forEach((x) => {
       const p = pessoaDoMembro(x.membroId);
       if (!p) return;
-      add(p, { tipo: "Promoção", data: dia(x.vigencia) || dia(x.rhEm) || dia(x.data), de: x.nivelAtual, para: [x.nivel, x.senioridade].filter(Boolean).join(" · "), funcao: x.cargo || "",
+      const mud = {};
+      if (x.nivel || x.nivelAtual) mud.nivel = { de: texto(x.nivelAtual), para: texto(x.nivel) };
+      if (x.senioridade) mud.senioridade = { de: "", para: texto(x.senioridade) };
+      if (x.cargo) mud.funcao = { de: "", para: texto(x.cargo) };
+      add(p, { tipo: "Promoção", data: dia(x.vigencia) || dia(x.rhEm) || dia(x.data), mud,
         detalhe: x.reajuste ? "reajuste sugerido no pedido: " + x.reajuste : "", origem: "promocao", promocaoId: x.id });
     });
     (o.movimentacoes || []).forEach((it) => {
       const p = pessoaDoMembro(it.membroId);
       if (!p) return;
-      add(p, { tipo: it.tipo || "Outra", data: dia(it.vigencia) || dia(it.criadoEm), de: it.de || "", para: it.para || "", senioridade: it.senioridade || "", funcao: it.funcao || "",
-        salarioDe: it.salarioDe || "", salarioPara: it.salarioPara || "", motivo: it.motivoSalario || "", detalhe: it.observacao || "", origem: "app", itemId: it.id,
-        autor: String(it.autor || it.criadoPor || ""), negocioId: it.negocioId || "", cardAtualizado: !!it.cardAtualizado });
+      const mud = mudancasDoItem(it);
+      add(p, { tipo: it.tipo || "Outra", data: dia(it.vigencia) || dia(it.criadoEm), mud,
+        salarioDe: mud.salario ? mud.salario.de : "", salarioPara: mud.salario ? mud.salario.para : "", motivo: texto(it.motivoSalario), detalhe: it.observacao || "",
+        origem: "app", itemId: it.id, autor: String(it.autor || it.criadoPor || ""), negocioId: it.negocioId || "", cardAtualizado: !!it.cardAtualizado,
+        anexos: Array.isArray(it.anexos) ? it.anexos.length : 0 });
     });
     pessoas.forEach((p) => {
       p.eventos.sort(ordemEvento);
+      // o card guarda o vínculo de hoje: quem mudou de vínculo entrou com o "de" da primeira mudança depois da entrada
+      let entrada = null;
+      p.eventos.forEach((e) => {
+        if (e.tipo === "Entrada" && e.origem === "contratos") entrada = e;
+        else if (entrada && e.mud && e.mud.vinculo && e.mud.vinculo.de) {
+          if (!mesmoTexto(entrada.para, e.mud.vinculo.de)) { entrada.para = e.mud.vinculo.de; entrada.detalhe = "como " + e.mud.vinculo.de; }
+          entrada = null;
+        }
+      });
       p.salario = salarioDe(p);
     });
     pessoas.sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
@@ -335,6 +427,13 @@
   }
 
   /* ================================================================ registrar uma movimentação */
+  const marcado = (v) => v === true || v === "true" || v === "on" || v === 1 || v === "1";
+  /** Os grupos marcados no formulário ("m_nivel", "m_salario"...) */
+  const marcadas = (d) => MUDANCAS.filter((k) => marcado(d && d["m_" + k]));
+  /** O nível escolhido: o da lista ou, em "Outro", o digitado */
+  const nivelEscolhido = (d) => String((d.nivelPara === OUTRO_NIVEL ? d.nivelParaOutro : d.nivelPara) || "").replace(/\s+/g, " ").trim();
+  const mesmo = mesmoTexto;
+
   /** O que falta no formulário -> [mensagens] */
   function conferirRegistro(d, pessoa) {
     const erros = [];
@@ -343,99 +442,187 @@
     if (TIPOS.indexOf(d.tipo) < 0) erros.push("Escolha o tipo da movimentação.");
     if (!dia(d.vigencia)) erros.push("Informe a data em que vale.");
     const t = (k) => String(d[k] || "").trim();
-    if (d.tipo === "Promoção" && !t("para")) erros.push("Informe o nível novo.");
-    if (d.tipo === "Mudança de vínculo" && !t("para")) erros.push("Escolha o vínculo novo.");
-    if (d.tipo === "Mudança de função ou área" && !t("para")) erros.push("Informe a função ou a área nova.");
-    if (d.tipo === "Outra" && !t("observacao")) erros.push("Descreva o que mudou.");
-    if (d.tipo === "Alteração salarial" && !t("salarioPara")) erros.push("Informe o salário novo.");
-    if (t("salarioPara") && !(valorDinheiro(d.salarioPara) > 0)) erros.push("O salário novo não é um valor em reais (ex.: R$ 3.500,00).");
-    if (t("salarioDe") && valorDinheiro(d.salarioDe) === null) erros.push("O salário atual não é um valor em reais (ex.: R$ 3.000,00).");
+    const ms = marcadas(d);
+    const tem = (k) => ms.indexOf(k) >= 0;
+    if (d.tipo === "Outra" && !ms.length && !t("observacao")) erros.push("Descreva o que mudou.");
+    else if (TIPOS.indexOf(d.tipo) >= 0 && d.tipo !== "Outra" && !ms.length) erros.push("Marque o que muda.");
+    if (d.tipo === "Promoção" && ms.length && !tem("nivel") && !tem("funcao")) erros.push("Uma promoção muda o nível ou a função: marque um dos dois.");
+    if (d.tipo === "Alteração salarial" && ms.length && !tem("salario")) erros.push("Uma alteração salarial precisa do salário novo: marque o salário.");
+    if (tem("nivel")) {
+      const n = nivelEscolhido(d);
+      if (!n && !t("senioridade")) erros.push("Informe o nível novo.");
+      else if (mesmo(n || t("nivelDe"), t("nivelDe")) && mesmo(t("senioridade"), t("senioridadeDe"))) erros.push("O nível e a senioridade novos são iguais aos atuais.");
+    }
+    if (tem("funcao")) {
+      if (!t("funcao")) erros.push("Informe a função ou a área nova.");
+      else if (mesmo(t("funcao"), t("funcaoDe"))) erros.push("A função nova é igual à atual.");
+    }
+    if (tem("vinculo")) {
+      if (!t("vinculoPara")) erros.push("Escolha o vínculo novo.");
+      else if (mesmo(t("vinculoPara"), t("vinculoDe"))) erros.push("O vínculo novo é igual ao atual.");
+    }
+    if (tem("salario")) {
+      if (!t("salarioPara")) erros.push("Informe o salário novo.");
+      else if (!(valorDinheiro(d.salarioPara) > 0)) erros.push("O salário novo não é um valor em reais (ex.: R$ 3.500,00).");
+      else if (valorDinheiro(d.salarioPara) === valorDinheiro(d.salarioDe)) erros.push("O salário novo é igual ao atual.");
+      if (t("salarioDe") && valorDinheiro(d.salarioDe) === null) erros.push("O salário atual não é um valor em reais (ex.: R$ 3.000,00).");
+    }
     return erros;
   }
   /** O salário como fica gravado na movimentação: "R$ 3.500,00" (texto que não é valor fica como veio) */
   const salarioTexto = (v) => { const n = valorDinheiro(v); return String(v || "").trim() ? (n === null ? String(v).trim() : fmtReais(n)) : ""; };
 
-  /** O que o "Registrar movimentação" grava. o = { pessoa, dados (do formulário), autor: {id, nome}, hoje }
+  /** A linha da aba Carreira: "2026-12-01 · de Analista II para Analista III, Sênior (Coordenação) · promoção registrada pelo RH" */
+  function linhaCarreira(item) {
+    const partes = [];
+    if (item.nivelPara || item.senioridade) {
+      partes.push((item.nivelPara ? (item.nivelDe ? "de " + item.nivelDe + " " : "") + "para " + item.nivelPara : "senioridade " + item.senioridade) +
+        (item.nivelPara && item.senioridade && item.senioridade !== item.senioridadeDe ? ", " + item.senioridade : "") +
+        (item.funcao ? " (" + item.funcao + ")" : ""));
+    } else if (item.funcao) partes.push("função: " + (item.funcaoDe ? "de " + item.funcaoDe + " " : "") + "para " + item.funcao);
+    if (item.vinculoPara) partes.push("vínculo: " + (item.vinculoDe ? "de " + item.vinculoDe + " " : "") + "para " + item.vinculoPara);
+    if (!partes.length) return "";
+    return item.vigencia + " · " + partes.join(" · ") + " · " + (item.tipo === "Promoção" ? "promoção" : String(item.tipo || "movimentação").toLowerCase()) + " registrada pelo RH";
+  }
+
+  /** O que o "Registrar movimentação" grava. o = { pessoa, dados (do formulário), autor: {id, nome}, hoje, edicao (o item, ao editar) }
       -> { item (para a tabela Movimentações), negocio: {id, campos, comentario} | null (o card no HR | CONTRATOS),
-           membro: dados | null (o cadastro do membro: nunca o salário) } */
+           membro: dados | null (o cadastro do membro: nunca o salário) }
+      Só vai para o item o que está marcado: ao editar, o grupo desmarcado fica vazio. */
   function planoRegistro(o) {
-    const p = o.pessoa, d = o.dados || {}, autor = o.autor || {};
+    const p = o.pessoa, d = o.dados || {}, autor = o.autor || {}, edicao = o.edicao || null;
     const t = (k) => String(d[k] || "").replace(/\s+/g, " ").trim();
     const tipo = d.tipo;
-    const salarioPara = valorDinheiro(d.salarioPara);
+    const ms = marcadas(d);
+    const tem = (k) => ms.indexOf(k) >= 0;
+    const salarioPara = tem("salario") ? valorDinheiro(d.salarioPara) : null;
     const deAtual = p.atual && p.atual.situacao !== "saiu" ? p.atual : null;
+    const nivelPara = tem("nivel") ? nivelEscolhido(d) : "";
     const item = {
-      titulo: tipo + " · " + p.nome, membroId: p.membroId, responsavel: autor.id, autor: autor.id,
-      tipo, vigencia: dia(d.vigencia), de: t("de"), para: tipo === "Outra" ? "" : t("para"),
-      senioridade: tipo === "Promoção" ? t("senioridade") : "", funcao: tipo === "Promoção" ? t("funcao") : "",
-      salarioDe: salarioTexto(d.salarioDe), salarioPara: salarioPara > 0 ? fmtReais(salarioPara) : "",
-      motivoSalario: t("salarioPara") ? t("motivoSalario") : "", observacao: String(d.observacao || "").trim(),
-      negocioId: deAtual ? deAtual.id : "", cardAtualizado: false,
+      titulo: tipo + " · " + p.nome, tipo, vigencia: dia(d.vigencia),
+      nivelDe: tem("nivel") ? t("nivelDe") : "", nivelPara,
+      senioridadeDe: tem("nivel") ? t("senioridadeDe") : "", senioridade: tem("nivel") ? t("senioridade") : "",
+      funcaoDe: tem("funcao") ? t("funcaoDe") : "", funcao: tem("funcao") ? t("funcao") : "",
+      vinculoDe: tem("vinculo") ? t("vinculoDe") : "", vinculoPara: tem("vinculo") ? t("vinculoPara") : "",
+      salarioDe: tem("salario") ? salarioTexto(d.salarioDe) : "", salarioPara: salarioPara > 0 ? fmtReais(salarioPara) : "",
+      motivoSalario: salarioPara > 0 ? t("motivoSalario") : "", observacao: String(d.observacao || "").trim(),
+      // os itens de antes do registro completo guardavam a mudança aqui; o registro novo usa os campos de cada grupo
+      de: "", para: "",
     };
+    if (!edicao) Object.assign(item, { membroId: p.membroId, responsavel: autor.id, autor: autor.id, negocioId: deAtual ? deAtual.id : "", cardAtualizado: false });
+    // a senioridade que não mudou não conta como mudança
+    if (item.senioridade && item.senioridade === item.senioridadeDe && !item.nivelPara) item.senioridade = item.senioridadeDe = "";
 
     let negocio = null;
-    if (d.atualizarCard && deAtual) {
+    const card = edicao ? (deAtual && (!edicao.negocioId || String(edicao.negocioId) === deAtual.id) ? deAtual : null) : deAtual;
+    if (marcado(d.atualizarCard) && card) {
       const campos = {};
       if (salarioPara > 0) {
         // estágio guarda a bolsa auxílio: número e extenso no mesmo campo, como os cards do funil
-        const vinculoNovo = tipo === "Mudança de vínculo" ? item.para : "";
-        const campo = vinculoNovo ? (ehEstagio(vinculoNovo) ? "bolsa" : "salario") : p.salario && p.salario.campo === "bolsa" ? "bolsa" : "salario";
+        const campo = item.vinculoPara ? (ehEstagio(item.vinculoPara) ? "bolsa" : "salario") : p.salario && p.salario.campo === "bolsa" ? "bolsa" : "salario";
         if (campo === "bolsa") campos[CAMPOS.bolsa] = fmtReais(salarioPara, false) + " (" + maiuscula(porExtenso(salarioPara)) + ")";
         else { campos[CAMPOS.salario] = fmtReais(salarioPara, false); campos[CAMPOS.salarioExtenso] = porExtenso(salarioPara); }
       }
-      if (tipo === "Mudança de vínculo" && item.para) campos[CAMPOS.vinculo] = item.para;
+      if (item.vinculoPara) campos[CAMPOS.vinculo] = item.vinculoPara;
       if (Object.keys(campos).length) {
-        const linhas = ["[B]Movimentação registrada no app Gestão de Pessoas[/B]", tipo + ", a partir de " + fmt(item.vigencia) + "."];
-        if (item.de || item.para) linhas.push((tipo === "Mudança de vínculo" ? "Vínculo" : tipo === "Promoção" ? "Nível" : tipo === "Mudança de função ou área" ? "Função" : "Mudança") +
-          ": " + (item.de || "não registrado") + " → " + (item.para || "—") + ".");
-        if (item.salarioPara) linhas.push("Salário: " + (item.salarioDe || "não registrado") + " → " + item.salarioPara + (item.motivoSalario ? " (" + item.motivoSalario + ")" : "") + ".");
+        const linhas = ["[B]Movimentação " + (edicao ? "corrigida" : "registrada") + " no app Gestão de Pessoas[/B]", tipo + ", a partir de " + fmt(item.vigencia) + "."];
+        const de = (v, vazio) => v || vazio || "não registrado";
+        if (item.nivelPara) linhas.push("Nível: " + de(item.nivelDe) + " → " + item.nivelPara + ".");
+        if (item.senioridade && item.senioridade !== item.senioridadeDe) linhas.push("Senioridade: " + de(item.senioridadeDe, "não registrada") + " → " + item.senioridade + ".");
+        if (item.funcao) linhas.push("Função: " + de(item.funcaoDe, "não registrada") + " → " + item.funcao + ".");
+        if (item.vinculoPara) linhas.push("Vínculo: " + de(item.vinculoDe) + " → " + item.vinculoPara + ".");
+        if (item.salarioPara) {
+          const r = reajuste(item.salarioDe, item.salarioPara);
+          linhas.push("Salário: " + de(item.salarioDe) + " → " + item.salarioPara + ([r ? fmtPct(r.pct) : "", item.motivoSalario].filter(Boolean).length ? " (" + [r ? fmtPct(r.pct) : "", item.motivoSalario].filter(Boolean).join(", ") + ")" : "") + ".");
+        }
         if (item.observacao) linhas.push("Observações: " + item.observacao);
         linhas.push("Por " + (autor.nome || "RH") + " em " + fmt(o.hoje) + ".");
-        negocio = { id: deAtual.id, campos, comentario: linhas.join("\n") };
+        negocio = { id: card.id, campos, comentario: linhas.join("\n") };
       }
     }
 
     let membro = null;
-    if (d.atualizarMembro && p.membro) {
+    if (marcado(d.atualizarMembro) && p.membro) {
       const m = p.membro, dados = {};
-      const linha = (txt) => (m.carreira ? String(m.carreira).replace(/\s+$/, "") + "\n" : "") + item.vigencia + " · " + txt;
-      if (tipo === "Promoção") {
-        dados.nivel = item.para;
-        if (item.senioridade) dados.senioridade = item.senioridade;
-        if (item.funcao) dados.funcao = item.funcao;
-        dados.carreira = linha("de " + (item.de || "nível não registrado") + " para " + item.para + (item.funcao ? " (" + item.funcao + ")" : "") + " · promoção registrada pelo RH");
-      } else if (tipo === "Mudança de função ou área") {
-        dados.funcao = item.para;
-        dados.carreira = linha("função: de " + (item.de || "não registrada") + " para " + item.para + " · registrada pelo RH");
-      } else if (tipo === "Mudança de vínculo" && contratoDoMembro(item.para)) {
-        dados.contrato = contratoDoMembro(item.para);
-      }
+      if (item.nivelPara) dados.nivel = item.nivelPara;
+      if (item.senioridade) dados.senioridade = item.senioridade;
+      if (item.funcao) dados.funcao = item.funcao;
+      if (item.vinculoPara && contratoDoMembro(item.vinculoPara)) dados.contrato = contratoDoMembro(item.vinculoPara);
+      // a aba Carreira ganha a linha no registro; ao corrigir, fica como está
+      const linha = edicao ? "" : linhaCarreira(item);
+      if (linha) dados.carreira = (m.carreira ? String(m.carreira).replace(/\s+$/, "") + "\n" : "") + linha;
       if (Object.keys(dados).length) membro = dados;
     }
     return { item, negocio, membro };
   }
 
-  /** O que o formulário preenche sozinho quando a pessoa ou o tipo muda: o valor atual de "de" e do salário */
-  function valoresAtuais(p, tipo) {
-    if (!p) return { de: "", salarioDe: "" };
-    const de = tipo === "Promoção" ? p.nivel : tipo === "Mudança de vínculo" ? p.vinculo : tipo === "Mudança de função ou área" ? p.funcao : "";
+  /** O nível seguinte na lista da Configuração ("Analista I" -> "Analista II"); "" no último ou fora da lista */
+  function proximoNivel(atual, niveis) {
+    const lista = niveis || [];
+    const i = lista.findIndex((n) => mesmo(n, atual));
+    return i >= 0 && i < lista.length - 1 ? lista[i + 1] : "";
+  }
+  /** O que o formulário preenche sozinho quando a pessoa muda: o "atual" de cada grupo e, numa promoção, o nível seguinte */
+  function valoresAtuais(p, tipo, niveis) {
+    if (!p) return { nivelDe: "", senioridadeDe: "", funcaoDe: "", vinculoDe: "", salarioDe: "" };
     const s = p.salario || {};
-    return { de: de || "", salarioDe: s.valor > 0 ? fmtReais(s.valor) : s.texto || "" };
+    const v = {
+      nivelDe: p.nivel || "", senioridadeDe: p.senioridade || "", senioridade: p.senioridade || "", funcaoDe: p.funcao || "", vinculoDe: p.vinculo || "",
+      salarioDe: s.valor > 0 ? fmtReais(s.valor) : s.texto || "",
+    };
+    const prox = tipo === "Promoção" ? proximoNivel(p.nivel, niveis) : "";
+    v.nivelPara = prox || "";
+    return v;
+  }
+  /** As caixas marcadas de um tipo: { m_nivel: true, m_salario: true } */
+  function marcadasDoTipo(tipo) {
+    const v = {};
+    MUDANCAS.forEach((k) => { v["m_" + k] = (PADRAO_DO_TIPO[tipo] || []).indexOf(k) >= 0; });
+    return v;
+  }
+  /** Um item já gravado no formato do formulário, para editar (os itens de antes do registro completo também) */
+  function itemParaForm(it, niveis) {
+    const m = mudancasDoItem(it);
+    const v = { tipo: it.tipo || "Outra", vigencia: dia(it.vigencia), motivoSalario: texto(it.motivoSalario), observacao: it.observacao || "" };
+    MUDANCAS.forEach((k) => { v["m_" + k] = !!m[k] || (k === "nivel" && !!m.senioridade); });
+    if (m.nivel || m.senioridade) {
+      v.nivelDe = m.nivel ? m.nivel.de : "";
+      const para = m.nivel ? m.nivel.para : "";
+      const naLista = (niveis || []).some((n) => n === para);
+      v.nivelPara = !para || naLista ? para : OUTRO_NIVEL;
+      v.nivelParaOutro = naLista ? "" : para;
+      v.senioridadeDe = texto(it.senioridadeDe) || (m.senioridade ? m.senioridade.de : "");
+      v.senioridade = texto(it.senioridade);
+    }
+    if (m.funcao) { v.funcaoDe = m.funcao.de; v.funcao = m.funcao.para; }
+    if (m.vinculo) { v.vinculoDe = m.vinculo.de; v.vinculoPara = m.vinculo.para; }
+    if (m.salario) { v.salarioDe = m.salario.de; v.salarioPara = m.salario.para; }
+    if (m.outro) v.observacao = [v.observacao, "Antes: " + (m.outro.de || "—") + ". Depois: " + (m.outro.para || "—") + "."].filter(Boolean).join("\n");
+    return v;
   }
 
   /** As linhas do CSV (Excel) das movimentações filtradas */
   function linhasCsv(eventos) {
-    return eventos.map((e) => ({
-      "Data": fmt(e.data), "Pessoa": e.nome, "Tipo": e.tipo + (e.prevista ? " (prevista)" : ""), "De": e.de || "", "Para": [e.para, e.funcao].filter(Boolean).join(" · "),
-      "Salário anterior": e.salarioDe || "", "Salário novo": e.salarioPara || "", "Motivo": e.motivo || "", "Tipo de saída": e.tipoSaida || "", "Detalhe": e.detalhe || "",
-      "Origem": e.origem === "contratos" ? "HR | CONTRATOS" : e.origem === "promocao" ? "Promoção aprovada no app" : e.origem === "app" ? "Registrada pelo RH no app" : "Cadastro do app",
-      "Card": e.negocioId || e.promocaoId || "",
-    }));
+    return eventos.map((e) => {
+      const m = e.mud || {};
+      const ms = descreverMudancas(Object.assign({}, e, { mud: Object.assign({}, m, { salario: undefined }) }));
+      const r = m.salario ? reajuste(m.salario.de, m.salario.para) : null;
+      return {
+        "Data": fmt(e.data), "Pessoa": e.nome, "Tipo": e.tipo + (e.prevista ? " (prevista)" : ""),
+        "Mudanças": e.tipo === "Entrada" ? (e.para ? "como " + e.para : "") : ms.join("; "),
+        "Salário anterior": m.salario ? m.salario.de : "", "Salário novo": m.salario ? m.salario.para : "", "Reajuste": r ? fmtPct(r.pct) : "",
+        "Motivo": e.motivo || "", "Tipo de saída": e.tipoSaida || "", "Detalhe": e.tipo === "Entrada" ? "" : e.detalhe || "",
+        "Origem": e.origem === "contratos" ? "HR | CONTRATOS" : e.origem === "promocao" ? "Promoção aprovada no app" : e.origem === "app" ? "Registrada pelo RH no app" : "Cadastro do app",
+        "Card": e.negocioId || e.promocaoId || "",
+      };
+    });
   }
 
   return {
-    CAMPOS, LISTAS, SELECT, VINCULOS, TIPOS, SITUACAO,
+    CAMPOS, LISTAS, SELECT, VINCULOS, TIPOS, SITUACAO, MUDANCAS, ROTULO_MUDANCA, PADRAO_DO_TIPO, CAMPOS_REGISTRO, OUTRO_NIVEL,
     valorDinheiro, fmtReais, porExtenso, ehEstagio, contratoDoMembro, tipoDaEtapa, acharPorNome,
-    montar, resumo, anos, tempoDeCasa, conferirRegistro, planoRegistro, valoresAtuais, linhasCsv,
+    lerPct, fmtPct, reajuste, aplicarPct, textoReajuste,
+    montar, resumo, anos, tempoDeCasa, mudancasDoItem, descreverMudancas,
+    conferirRegistro, planoRegistro, linhaCarreira, proximoNivel, valoresAtuais, marcadasDoTipo, itemParaForm, linhasCsv,
   };
 });

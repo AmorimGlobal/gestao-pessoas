@@ -6,8 +6,10 @@
    - #/movimentacoes/pessoas          todas as pessoas: situação, vínculo, tempo de casa e salário atual
    - #/movimentacoes/pessoa/<chave>   a linha do tempo de uma pessoa ("m<id do Membros>" ou "n<id do card>")
    Os cards do HR | CONTRATOS são lidos quando o RH abre a tela (repo.contratos), não na abertura do app.
-   Registrar grava na tabela Movimentações, atualiza o card do contrato (salário, bolsa, vínculo) e o
-   cadastro do membro (nível, senioridade, função, contrato, Carreira). O app não avisa ninguém.
+   Registrar (o registro completo, 03/12/2026) muda junto nível e senioridade, função, vínculo e salário (pelo valor ou
+   pelo %), com documentos anexos. Grava na tabela Movimentações, atualiza o card do contrato (salário, bolsa, vínculo)
+   e o cadastro do membro (nível, senioridade, função, contrato, Carreira). Um registro feito pode ser editado.
+   O app não avisa ninguém.
    ===================================================================================== */
 (function (raiz) {
   "use strict";
@@ -22,8 +24,16 @@
   const COR_TIPO = { "Entrada": "azul", "Saída": "cinza", "Promoção": "roxo", "Alteração salarial": "roxo", "Mudança de vínculo": "azul", "Mudança de função ou área": "azul" };
   const COR_SITUACAO = { ativo: "verde", contratacao: "azul", encerramento: "ambar", saiu: "cinza" };
   const ORIGEM = { contratos: "HR | CONTRATOS", promocao: "promoção aprovada no app", app: "registrada no app", membros: "cadastro do app" };
+  const ausentes = () => (E().estrutura && E().estrutura.ausentes) || [];
   const temTabela = () => !(E().ctx.recursos && E().ctx.recursos.movimentacoes === false);
-  const faltaCampoLigar = () => (((E().estrutura && E().estrutura.ausentes) || []).indexOf("membros.negocioContrato") >= 0);
+  /** Os campos do registro completo que o Bitrix ainda não tem (falta "Criar ou completar a estrutura") */
+  const faltamCampos = () => M.CAMPOS_REGISTRO.filter((k) => ausentes().indexOf("movimentacoes." + k) >= 0);
+  const semCampoAnexo = () => ausentes().indexOf("movimentacoes.anexos") >= 0;
+  const podeRegistrar = () => temTabela() && !faltamCampos().length;
+  const faltaCampoLigar = () => ausentes().indexOf("membros.negocioContrato") >= 0;
+  const niveis = () => ((E().config || {}).niveis || []).slice();
+  /** A situação da pessoa nos filtros: "ativos" (ativo, em contratação, em encerramento) ou "saiu" */
+  const naSituacao = (p, sit) => !sit || sit === "todos" || (sit === "saiu" ? p.situacao === "saiu" : p.situacao !== "saiu");
 
   /* ---------------- os cards do HR | CONTRATOS, lidos uma vez por abertura da tela ---------------- */
   function carregar() {
@@ -51,13 +61,12 @@
   }
   const fotoDe = (p) => (p.uid ? dom.pessoa(E().ctx, p.uid).foto : "");
 
-  /** "de Analista I para Analista II · salário R$ 3.800,00 → R$ 4.200,00 (Reajuste anual)" */
+  /** "nível: Analista I → Analista II · salário: R$ 3.800,00 → R$ 4.200,00 (+10,5%, Mérito)" */
   function textoDoEvento(e) {
     const partes = [];
     if (e.tipo === "Entrada") { if (e.para) partes.push("como " + e.para); }
     else if (e.tipo === "Saída") partes.push(e.detalhe || "sem tipo e motivo no card");
-    else if (e.de || e.para) partes.push((e.de ? "de " + e.de + " " : "") + "para " + (e.para || "—") + (e.funcao ? " (" + e.funcao + ")" : ""));
-    if (e.salarioPara) partes.push("salário " + (e.salarioDe ? e.salarioDe + " → " : "") + e.salarioPara + (e.motivo ? " (" + e.motivo + ")" : ""));
+    else partes.push.apply(partes, M.descreverMudancas(e));
     if (e.tipo !== "Saída" && e.tipo !== "Entrada" && e.detalhe) partes.push(e.detalhe);
     return partes.join(" · ");
   }
@@ -68,6 +77,14 @@
     if (!s.texto) return "";
     return (s.valor > 0 ? M.fmtReais(s.valor) : s.texto) + (s.campo === "bolsa" ? " (bolsa auxílio)" : "") + (s.fonte === "app" ? " (registrado no app)" : "");
   }
+  /** As pílulas Ativos / Saíram / Todos, com quantas pessoas (ou movimentações) cada uma tem */
+  function chipsSituacao(acao, ativo, conta) {
+    return c.chips([
+      { valor: "ativos", rotulo: "Ativos", qt: conta("ativos") },
+      { valor: "saiu", rotulo: "Saíram", qt: conta("saiu") },
+      { valor: "todos", rotulo: "Todos", qt: conta("todos") },
+    ], ativo, acao, "Situação");
+  }
 
   /* ================================================================ a tela */
   ui.rotas.movimentacoes = function (partes) {
@@ -76,7 +93,7 @@
     const aba = partes[0] === "pessoas" || partes[0] === "pessoa" ? "pessoas" : "lista";
     const pronto = !st.carregando && !st.erro;
     const r = montado();
-    const acoes = (temTabela() && pronto ? '<button class="btn" data-acao="mov-registrar"' + (partes[0] === "pessoa" && partes[1] ? ' data-pessoa="' + esc(partes[1]) + '"' : "") + ">" + icone("mais", 15) + " Registrar movimentação</button>" : "") +
+    const acoes = (podeRegistrar() && pronto ? '<button class="btn" data-acao="mov-registrar"' + (partes[0] === "pessoa" && partes[1] ? ' data-pessoa="' + esc(partes[1]) + '"' : "") + ">" + icone("mais", 15) + " Registrar movimentação</button>" : "") +
       (pronto && aba === "lista" ? '<button class="btn sec" data-acao="mov-csv">' + icone("baixar", 14) + " Exportar CSV</button>" : "") +
       '<button class="btn link" data-acao="mov-recarregar">Ler de novo</button>';
     let h = c.cabecalho("movimentacoes", "Movimentações",
@@ -97,9 +114,12 @@
     } else if (!st.cat) {
       h += '<div class="aviso-atencao" style="margin-bottom:16px">O funil de contratos não está configurado. Um administrador informa o número em Configuração → Cadastros → "Funil de contratos" (HR | CONTRATOS é o 7).</div>';
     }
+    const comoCriar = E().eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura".' : "Um administrador roda Configuração → \"Criar ou completar a estrutura\".";
     if (!temTabela()) {
       h += '<div class="aviso-atencao" style="margin-bottom:16px"><b>A tabela Movimentações ainda não existe no Bitrix.</b> Dá para consultar entradas, saídas e promoções, mas não registrar. ' +
-        (E().eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura". Depois, dê só ao RH o acesso a ela no CRM.' : "Um administrador cria em Configuração → \"Criar ou completar a estrutura\".") + "</div>";
+        comoCriar + (E().eu.admin ? " Depois, dê só ao RH o acesso a ela no CRM." : "") + "</div>";
+    } else if (faltamCampos().length) {
+      h += '<div class="aviso-atencao" style="margin-bottom:16px"><b>A tabela Movimentações precisa dos campos novos do registro</b> (nível, senioridade, função e vínculo de antes e de depois). Até lá, dá para consultar, mas não registrar. ' + comoCriar + "</div>";
     }
     return h;
   }
@@ -107,11 +127,14 @@
   /* ---------------- aba Movimentações ---------------- */
   function filtrosLista() {
     const f = E().filtros;
-    return { ano: f.movAno === undefined ? E().ctx.hoje.slice(0, 4) : f.movAno, tipo: f.movTipo || "", busca: norm(f.movBusca) };
+    return { ano: f.movAno === undefined ? E().ctx.hoje.slice(0, 4) : f.movAno, tipo: f.movTipo || "", busca: norm(f.movBusca), sit: f.movSitL || "todos" };
   }
-  function eventosFiltrados(r) {
+  /** As movimentações dos filtros; sit = a situação da pessoa (sem ela, a do filtro) */
+  function eventosFiltrados(r, sit) {
     const f = filtrosLista();
-    return r.eventos.filter((e) => (!f.ano || (e.data && e.data.slice(0, 4) === f.ano)) && (!f.tipo || e.tipo === f.tipo) && (!f.busca || norm(e.nome).indexOf(f.busca) >= 0));
+    const s = sit === undefined ? f.sit : sit;
+    return r.eventos.filter((e) => (!f.ano || (e.data && e.data.slice(0, 4) === f.ano)) && (!f.tipo || e.tipo === f.tipo) && (!f.busca || norm(e.nome).indexOf(f.busca) >= 0) &&
+      naSituacao(r.porChave[e.pessoaChave] || {}, s));
   }
   function abaLista(r) {
     const f = filtrosLista();
@@ -127,17 +150,19 @@
     const anos = M.anos(r);
     if (f.ano && anos.indexOf(f.ano) < 0) anos.unshift(f.ano);
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 14px">' +
+      chipsSituacao("mov-sit-lista", f.sit, (s) => eventosFiltrados(r, s).length) +
       '<select class="entrada" style="max-width:170px" data-mudar="mov-ano" aria-label="Ano"><option value="">Todos os anos</option>' + anos.map((a) => '<option value="' + a + '"' + (a === f.ano ? " selected" : "") + ">" + a + "</option>").join("") + "</select>" +
       '<select class="entrada" style="max-width:230px" data-mudar="mov-tipo" aria-label="Tipo"><option value="">Todos os tipos</option>' + ["Entrada", "Saída"].concat(M.TIPOS).map((t) => '<option value="' + esc(t) + '"' + (t === f.tipo ? " selected" : "") + ">" + esc(t) + "</option>").join("") + "</select>" +
-      '<input class="entrada" style="max-width:260px" placeholder="Buscar pelo nome" data-filtro="movBusca" aria-label="Buscar pelo nome" value="' + esc(E().filtros.movBusca || "") + '"></div>';
+      '<input class="entrada" style="max-width:240px" placeholder="Buscar pelo nome" data-filtro="movBusca" aria-label="Buscar pelo nome" value="' + esc(E().filtros.movBusca || "") + '"></div>';
     const lista = eventosFiltrados(r);
-    h += '<div class="card"><h3>' + (f.ano ? "Movimentações de " + esc(f.ano) : "Todas as movimentações") + '<span class="extra muted">' + plural(lista.length, "movimentação", "movimentações") + "</span></h3>" +
+    const deQuem = f.sit === "ativos" ? " de quem está ativo" : f.sit === "saiu" ? " de quem saiu" : "";
+    h += '<div class="card"><h3>' + (f.ano ? "Movimentações de " + esc(f.ano) : "Todas as movimentações") + esc(deQuem) + '<span class="extra muted">' + plural(lista.length, "movimentação", "movimentações") + "</span></h3>" +
       (lista.length ? '<div class="lista">' + lista.map((e) => '<div class="item clicavel" data-rota="#/movimentacoes/pessoa/' + esc(e.pessoaChave) + '">' +
         c.avatar({ nome: e.nome, foto: fotoDe(r.porChave[e.pessoaChave] || {}) }, 30) +
         '<div class="principal-item"><div class="t">' + esc(e.nome) + '</div><div class="d">' + esc([e.data ? fmt(e.data) : "sem data", textoDoEvento(e)].filter(Boolean).join(" · ")) + "</div></div>" +
         '<div class="lado">' + tagDoEvento(e) + '<span class="muted" style="font-size:12px">' + esc(ORIGEM[e.origem] || "") + "</span></div></div>").join("") + "</div>"
         : c.vazio("Nenhuma movimentação com esses filtros.")) +
-      (f.ano && rs.saidasSemData ? '<p class="muted" style="font-size:12.5px;margin:12px 0 0">' + plural(rs.saidasSemData, "saída está", "saídas estão") + " sem data no HR | CONTRATOS e não entram na conta do ano. Elas aparecem em \"Todos os anos\".</p>" : "") +
+      (f.ano && rs.saidasSemData ? '<p class="muted" style="font-size:12.5px;margin:12px 0 0">' + (rs.saidasSemData === 1 ? "1 saída está sem data no HR | CONTRATOS e não entra na conta do ano. Ela aparece" : rs.saidasSemData + " saídas estão sem data no HR | CONTRATOS e não entram na conta do ano. Elas aparecem") + " em \"Todos os anos\".</p>" : "") +
       "</div>";
     if (rs.motivos.length) {
       h += '<div class="card"><h3>Saídas' + esc(doAno) + ' por motivo<span class="extra muted">pelo card no HR | CONTRATOS</span></h3><div class="lista">' +
@@ -147,13 +172,14 @@
   }
   ui.acoes["mov-ano"] = function (el) { E().filtros.movAno = el.value; E().manterRolagem = true; ui.render(); };
   ui.acoes["mov-tipo"] = function (el) { E().filtros.movTipo = el.value; E().manterRolagem = true; ui.render(); };
-  ui.acoes["mov-sit"] = function (el) { E().filtros.movSit = el.value; E().manterRolagem = true; ui.render(); };
+  ui.acoes["mov-sit-lista"] = function (el) { E().filtros.movSitL = el.dataset.valor; E().manterRolagem = true; ui.render(); };
+  ui.acoes["mov-sit"] = function (el) { E().filtros.movSit = el.dataset.valor || el.value; E().manterRolagem = true; ui.render(); };
   ui.acoes["mov-recarregar"] = function () { E().mov = null; ui.render(); };
   ui.acoes["mov-csv"] = function () {
     const linhas = M.linhasCsv(eventosFiltrados(montado()));
     if (!linhas.length) { ui.avisar("Nada para exportar com esses filtros."); return; }
     const f = filtrosLista();
-    const arquivo = "gestao-pessoas_movimentacoes_" + (f.ano || "todos-os-anos") + ".csv";
+    const arquivo = "gestao-pessoas_movimentacoes_" + (f.ano || "todos-os-anos") + (f.sit !== "todos" ? "_" + (f.sit === "saiu" ? "sairam" : "ativos") : "") + ".csv";
     const X = GP.telas.exportar;
     if (X.baixar(arquivo, X.csv(linhas))) ui.avisar(plural(linhas.length, "linha exportada", "linhas exportadas") + ": " + arquivo + ". Tem salário: guarde com cuidado.");
     else ui.avisar("O navegador bloqueou o download. Tente pelo Bitrix no navegador do computador.", "erro");
@@ -162,7 +188,8 @@
   /* ---------------- aba Pessoas ---------------- */
   function abaPessoas(r) {
     const f = E().filtros, sit = f.movSit || "ativos", busca = norm(f.movBuscaP);
-    const lista = r.pessoas.filter((p) => (sit === "todos" || (sit === "ativos" ? p.situacao !== "saiu" : p.situacao === "saiu")) && (!busca || norm(p.nome).indexOf(busca) >= 0));
+    const porNome = (p) => !busca || norm(p.nome).indexOf(busca) >= 0;
+    const lista = r.pessoas.filter((p) => naSituacao(p, sit) && porNome(p));
     let h = "";
     if (sit === "ativos" && (r.avisos.cardsSemPessoa.length || r.avisos.pessoasSemCard.length)) {
       h += '<div class="aviso-atencao" style="margin-bottom:14px"><b>Para conferir:</b><ul style="margin:6px 0 0">' +
@@ -172,10 +199,10 @@
           r.avisos.pessoasSemCard.map((p) => '<a href="#/movimentacoes/pessoa/' + esc(p.chave) + '">' + esc(p.nome) + "</a>").join(", ") + ".</li>" : "") + "</ul></div>";
     }
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 14px">' +
-      '<select class="entrada" style="max-width:240px" data-mudar="mov-sit" aria-label="Situação">' + [["ativos", "Ativas e em contratação"], ["saiu", "Que saíram"], ["todos", "Todas"]].map((o) =>
-        '<option value="' + o[0] + '"' + (o[0] === sit ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select>" +
+      chipsSituacao("mov-sit", sit, (s) => r.pessoas.filter((p) => naSituacao(p, s) && porNome(p)).length) +
       '<input class="entrada" style="max-width:260px" placeholder="Buscar pelo nome" data-filtro="movBuscaP" aria-label="Buscar pelo nome" value="' + esc(f.movBuscaP || "") + '"></div>';
-    h += '<div class="card"><h3>Pessoas<span class="extra muted">' + plural(lista.length, "pessoa", "pessoas") + "</span></h3>" +
+    const titulo = sit === "saiu" ? "Pessoas que saíram" : sit === "ativos" ? "Pessoas ativas e em contratação" : "Todas as pessoas";
+    h += '<div class="card"><h3>' + titulo + '<span class="extra muted">' + plural(lista.length, "pessoa", "pessoas") + "</span></h3>" +
       (lista.length ? '<div class="lista">' + lista.map((p) => {
         const ate = p.situacao === "saiu" && p.saida ? p.saida : E().ctx.hoje;
         const desde = p.entrada ? "desde " + fmt(p.entrada) + (p.entrada <= ate ? " (" + M.tempoDeCasa(p.entrada, ate) + ")" : "") : "entrada não informada";
@@ -192,7 +219,7 @@
     let h = c.voltar("#/movimentacoes/pessoas", "Pessoas");
     if (!p) return h + '<div class="card">' + c.vazio("Pessoa não encontrada. Ela pode ter saído do app ou o card pode ter mudado de nome: volte à lista.") + "</div>";
     const ativo = p.situacao !== "saiu";
-    const acoes = (p.membro && ativo && temTabela() ? '<button class="btn" data-acao="mov-registrar" data-pessoa="' + esc(p.chave) + '">' + icone("mais", 15) + " Registrar movimentação</button>" : "") +
+    const acoes = (p.membro && ativo && podeRegistrar() ? '<button class="btn" data-acao="mov-registrar" data-pessoa="' + esc(p.chave) + '">' + icone("mais", 15) + " Registrar movimentação</button>" : "") +
       (p.membro ? '<a class="btn sec" href="#/membro/' + esc(p.membro.id) + '">Card do membro</a>' : "") +
       (p.membro && !faltaCampoLigar() ? '<button class="btn sec" data-acao="mov-ligar" data-chave="' + esc(p.chave) + '">Ligar card</button>' : "");
     const ate = p.situacao === "saiu" && p.saida ? p.saida : E().ctx.hoje;
@@ -217,13 +244,16 @@
         const it = e.itemId ? (E().ctx.idx.porId.movimentacoes || {})[e.itemId] : null;
         const quem = e.autor ? dom.pessoa(E().ctx, e.autor).nome : "";
         return '<div class="item"><div class="principal-item"><div class="t">' + esc((e.data ? fmt(e.data) : "sem data") + " · " + e.tipo) + '</div><div class="d">' +
-          esc([textoDoEvento(e), ORIGEM[e.origem] + (quem ? " por " + quem : ""), e.origem === "app" && e.salarioPara && !e.cardAtualizado ? "o card do contrato não foi atualizado pelo app" : ""].filter(Boolean).join(" · ")) + "</div></div>" +
+          esc([textoDoEvento(e), ORIGEM[e.origem] + (quem ? " por " + quem : ""), e.anexos ? plural(e.anexos, "documento", "documentos") : "",
+            e.origem === "app" && e.salarioPara && !e.cardAtualizado ? "o card do contrato não foi atualizado pelo app" : ""].filter(Boolean).join(" · ")) + "</div></div>" +
           '<div class="lado">' + tagDoEvento(e) +
           (e.negocioId && e.origem === "contratos" ? '<button class="btn link peq" data-acao="mov-abrir-card" data-id="' + esc(e.negocioId) + '">Abrir card</button>' : "") +
           (e.promocaoId ? '<button class="btn link peq" data-acao="mov-abrir-card" data-id="' + esc(e.promocaoId) + '">Abrir pedido</button>' : "") +
+          (it && e.anexos ? '<button class="btn link peq" data-acao="mov-documentos" data-id="' + esc(it.id) + '">Documentos</button>' : "") +
+          (it && podeRegistrar() && p.membro ? '<button class="btn link peq" data-acao="mov-editar" data-id="' + esc(it.id) + '" data-pessoa="' + esc(p.chave) + '">Editar</button>' : "") +
           (it ? c.botaoExcluir("movimentacoes", it, { descricao: "a movimentação \"" + e.tipo + "\" de " + (e.data ? fmt(e.data) : "sem data") }) : "") + "</div></div>";
       }).join("") + "</div>" : c.vazio("Nenhuma movimentação ainda.")) +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">Excluir uma movimentação registrada no app não desfaz o que foi gravado no card do HR | CONTRATOS nem no cadastro do membro.</p></div>';
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">Editar ou excluir uma movimentação registrada no app não muda o card do HR | CONTRATOS nem o cadastro do membro, a não ser que você marque isso ao editar.</p></div>';
     if (p.negocios.length) {
       h += '<div class="card"><h3>Contratos no HR | CONTRATOS<span class="extra muted">' + plural(p.negocios.length, "card", "cards") + "</span></h3><div class=\"lista\">" +
         p.negocios.slice().reverse().map((x) => '<div class="item"><div class="principal-item"><div class="t">#' + esc(x.id) + " · " + esc(x.titulo) + '</div><div class="d">' +
@@ -233,6 +263,11 @@
     return h;
   }
   ui.acoes["mov-abrir-card"] = function (el) { if (E().repo.abrirNegocio) E().repo.abrirNegocio(el.dataset.id); };
+  // os arquivos ficam no card nativo do item, onde o Bitrix os abre e baixa
+  ui.acoes["mov-documentos"] = function (el) {
+    if (E().repo.abrirCard) E().repo.abrirCard("movimentacoes", el.dataset.id);
+    if (E().repo.modo === "demo") ui.avisar("No Bitrix, abre o item da tabela Movimentações, onde ficam os documentos.");
+  };
 
   /* ---------------- ligar o card do contrato ao membro ---------------- */
   ui.acoes["mov-ligar"] = function (el) {
@@ -256,97 +291,223 @@
     ui.salvar(el, () => ui.atualizar("membros", el.dataset.membro, { negocioContrato: String(d.negocio || "") }), { mensagem: d.negocio ? "Card ligado." : "Card desligado: o app volta a achar pelo nome." });
   };
 
-  /* ---------------- registrar uma movimentação ---------------- */
+  /* ---------------- registrar (e editar) uma movimentação: o registro completo ---------------- */
   const linha = (a, b) => '<div class="linha-campos">' + a + b + "</div>";
-  function formRegistroHtml(r, v) {
+  const marcou = (v, k) => !!v["m_" + k];
+  const GRUPOS = ["nivelDe", "nivelPara", "nivelParaOutro", "senioridadeDe", "senioridade", "funcaoDe", "funcao", "vinculoDe", "vinculoPara", "salarioDe", "salarioPara", "salarioPct", "motivoSalario"];
+  const comBolsa = (p, v) => (marcou(v, "vinculo") && v.vinculoPara ? M.ehEstagio(v.vinculoPara) : !!(p.salario && p.salario.campo === "bolsa"));
+  /** O "1 de 3" da conta do reajuste: a diferença, o % e o valor por extenso que vai para o card */
+  function contaHtml(p, v) {
+    const para = M.valorDinheiro(v.salarioPara);
+    if (!(para > 0)) return "Informe o valor novo ou o % de reajuste: o app calcula o outro.";
+    const dif = M.textoReajuste(v.salarioDe, para);
+    return (dif ? "Diferença: <b>" + esc(dif) + "</b> por mês · " : "") + "por extenso: " + esc(M.porExtenso(para));
+  }
+  const pctDoForm = (v) => { const r = M.reajuste(v.salarioDe, v.salarioPara); return r ? String(Math.round(r.pct * 10) / 10).replace(".", ",") : ""; };
+
+  /** Os campos que mudam com a pessoa, o tipo e o que está marcado. v = os valores; edicao = o item, ao editar */
+  function camposHtml(r, v, edicao) {
     const p = r.porChave[v.pessoa];
-    const opcoes = r.pessoas.filter((x) => x.membro && x.situacao !== "saiu").map((x) => ({ valor: x.chave, rotulo: x.nome }));
-    let h = c.campo({ nome: "pessoa", rotulo: "Pessoa", tipo: "lista", opcoes, valor: v.pessoa }) +
-      linha(c.campo({ nome: "tipo", rotulo: "Tipo", tipo: "lista", opcoes: M.TIPOS, valor: v.tipo }), c.campo({ nome: "vigencia", rotulo: "Vale a partir de", tipo: "data", valor: v.vigencia }));
-    const t = v.tipo;
-    if (!t || !p) return h;
-    if (t === "Promoção") {
-      h += linha(c.campo({ nome: "de", rotulo: "Nível atual", tipo: "texto", valor: v.de, opcional: true }), c.campo({ nome: "para", rotulo: "Nível novo", tipo: "texto", valor: v.para }));
-      h += linha(c.campo({ nome: "senioridade", rotulo: "Senioridade nova", tipo: "lista", opcoes: GP.schema.OPCOES.senioridade, valor: v.senioridade, opcional: true }),
-        c.campo({ nome: "funcao", rotulo: "Função ou cargo novo", tipo: "texto", valor: v.funcao, opcional: true }));
-    } else if (t === "Mudança de vínculo") {
-      const vinc = ((E().mov && E().mov.dados && E().mov.dados.opcoesVinculo) || []).length ? E().mov.dados.opcoesVinculo : M.VINCULOS;
-      h += linha(c.campo({ nome: "de", rotulo: "Vínculo atual", tipo: "texto", valor: v.de, opcional: true }), c.campo({ nome: "para", rotulo: "Vínculo novo", tipo: "lista", opcoes: vinc, valor: v.para }));
-    } else if (t === "Mudança de função ou área") {
-      h += linha(c.campo({ nome: "de", rotulo: "Função ou área atual", tipo: "texto", valor: v.de, opcional: true }), c.campo({ nome: "para", rotulo: "Função ou área nova", tipo: "texto", valor: v.para }));
+    const opcoes = r.pessoas.filter((x) => x.membro && (x.situacao !== "saiu" || x.chave === v.pessoa)).map((x) => ({ valor: x.chave, rotulo: x.nome }));
+    let h = edicao
+      ? '<input type="hidden" name="pessoa" value="' + esc(v.pessoa) + '">' + c.campo({ nome: "pessoaFixa", rotulo: "Pessoa", tipo: "texto", valor: p ? p.nome : "", desabilitado: true })
+      : c.campo({ nome: "pessoa", rotulo: "Pessoa", tipo: "lista", opcoes, valor: v.pessoa });
+    h += linha(c.campo({ nome: "tipo", rotulo: "Tipo", tipo: "lista", opcoes: M.TIPOS, valor: v.tipo, ajuda: edicao ? "" : "Marca sozinho o que costuma mudar; você marca o resto." }),
+      c.campo({ nome: "vigencia", rotulo: "Vale a partir de", tipo: "data", valor: v.vigencia }));
+    if (!v.tipo || !p) return h;
+    h += '<div class="campo"><label>O que muda</label><div class="mov-marcar">' + M.MUDANCAS.map((k) =>
+      '<label class="escolha"><input type="checkbox" name="m_' + k + '"' + (marcou(v, k) ? " checked" : "") + "><span>" + esc(M.ROTULO_MUDANCA[k]) + "</span></label>").join("") + "</div></div>";
+    if (marcou(v, "nivel")) {
+      const lista = niveis();
+      const sugerido = !edicao && v.tipo === "Promoção" ? M.proximoNivel(v.nivelDe, lista) : "";
+      let campoNovo;
+      if (lista.length) {
+        const ops = lista.slice();
+        if (v.nivelPara && v.nivelPara !== M.OUTRO_NIVEL && ops.indexOf(v.nivelPara) < 0) ops.push(v.nivelPara);
+        campoNovo = c.campo({ nome: "nivelPara", rotulo: "Nível novo", tipo: "lista", valor: v.nivelPara,
+          opcoes: ops.map((n) => ({ valor: n, rotulo: n + (n === sugerido ? " (o seguinte)" : "") })).concat([{ valor: M.OUTRO_NIVEL, rotulo: "Outro (digitar)" }]),
+          ajuda: sugerido ? "Sugerido: o nível seguinte da Arquitetura de Cargos." : "A lista vem de Configuração → Cadastros → Níveis." });
+      } else {
+        campoNovo = c.campo({ nome: "nivelPara", rotulo: "Nível novo", tipo: "texto", valor: v.nivelPara === M.OUTRO_NIVEL ? v.nivelParaOutro : v.nivelPara,
+          ajuda: "Para escolher de uma lista, cadastre os níveis em Configuração → Cadastros → Níveis." });
+      }
+      h += '<div class="mov-grupo"><div class="t">Nível e senioridade</div>' +
+        linha(c.campo({ nome: "nivelDe", rotulo: "Nível atual", tipo: "texto", valor: v.nivelDe, opcional: true }), campoNovo) +
+        (v.nivelPara === M.OUTRO_NIVEL && lista.length ? c.campo({ nome: "nivelParaOutro", rotulo: "Qual nível", tipo: "texto", valor: v.nivelParaOutro }) : "") +
+        linha(c.campo({ nome: "senioridadeDe", rotulo: "Senioridade atual", tipo: "lista", opcoes: GP.schema.OPCOES.senioridade, valor: v.senioridadeDe, opcional: true }),
+          c.campo({ nome: "senioridade", rotulo: "Senioridade nova", tipo: "lista", opcoes: GP.schema.OPCOES.senioridade, valor: v.senioridade, opcional: true })) + "</div>";
     }
-    if (t !== "Outra") {
-      const bolsa = t === "Mudança de vínculo" && v.para ? M.ehEstagio(v.para) : p.salario && p.salario.campo === "bolsa";
-      const obrig = t === "Alteração salarial";
-      h += linha(c.campo({ nome: "salarioDe", rotulo: bolsa ? "Bolsa auxílio atual" : "Salário atual", tipo: "texto", valor: v.salarioDe, opcional: true, placeholder: "R$ 3.000,00" }),
-        c.campo({ nome: "salarioPara", rotulo: bolsa ? "Bolsa auxílio nova" : "Salário novo", tipo: "texto", valor: v.salarioPara, opcional: !obrig, placeholder: "R$ 3.500,00",
-          ajuda: obrig ? "" : "Só se vier com mudança de salário." }));
-      h += c.campo({ nome: "motivoSalario", rotulo: "Motivo da alteração salarial", tipo: "lista", opcoes: GP.schema.OPCOES.motivoSalario, valor: v.motivoSalario || (t === "Promoção" ? "Promoção" : ""), opcional: true });
+    if (marcou(v, "funcao")) {
+      h += '<div class="mov-grupo"><div class="t">Função ou área</div>' +
+        linha(c.campo({ nome: "funcaoDe", rotulo: "Função ou área atual", tipo: "texto", valor: v.funcaoDe, opcional: true }),
+          c.campo({ nome: "funcao", rotulo: "Função ou área nova", tipo: "texto", valor: v.funcao, placeholder: "Ex.: Negócios · Analista" })) + "</div>";
     }
-    h += c.campo({ nome: "observacao", rotulo: t === "Outra" ? "O que mudou" : "Observações", tipo: "textoLongo", valor: v.observacao, opcional: t !== "Outra" });
+    if (marcou(v, "vinculo")) {
+      const vinc = ((E().mov && E().mov.dados && E().mov.dados.opcoesVinculo) || []).length ? E().mov.dados.opcoesVinculo.slice() : M.VINCULOS.slice();
+      if (v.vinculoPara && vinc.indexOf(v.vinculoPara) < 0) vinc.push(v.vinculoPara);
+      h += '<div class="mov-grupo"><div class="t">Vínculo</div>' +
+        linha(c.campo({ nome: "vinculoDe", rotulo: "Vínculo atual", tipo: "texto", valor: v.vinculoDe, opcional: true }),
+          c.campo({ nome: "vinculoPara", rotulo: "Vínculo novo", tipo: "lista", opcoes: vinc, valor: v.vinculoPara })) + "</div>";
+    }
+    if (marcou(v, "salario")) {
+      const bolsa = comBolsa(p, v);
+      const nome = bolsa ? "Bolsa auxílio" : "Salário";
+      h += '<div class="mov-grupo"><div class="t">' + nome + " (mensal)</div>" +
+        linha(c.campo({ nome: "salarioDe", rotulo: nome + " atual", tipo: "texto", valor: v.salarioDe, opcional: true, placeholder: "R$ 3.000,00" }),
+          c.campo({ nome: "salarioPara", rotulo: nome + " novo" + (bolsa ? "a" : ""), tipo: "texto", valor: v.salarioPara, placeholder: "Valor novo, ou digite o %" })) +
+        linha(c.campo({ nome: "salarioPct", rotulo: "Reajuste (%)", tipo: "texto", valor: v.salarioPct !== undefined ? v.salarioPct : pctDoForm(v), opcional: true, placeholder: "Ex.: 10 ou 7,5",
+            ajuda: "Digite o % e o app calcula o valor novo, ou o valor novo e o app mostra o %." }),
+          c.campo({ nome: "motivoSalario", rotulo: "Motivo", tipo: "lista", opcoes: GP.schema.OPCOES.motivoSalario, valor: v.motivoSalario, opcional: true })) +
+        '<div class="mov-conta" id="mov-conta">' + contaHtml(p, v) + "</div></div>";
+    }
+    h += c.campo({ nome: "observacao", rotulo: v.tipo === "Outra" ? "O que mudou" : "Observações", tipo: "textoLongo", valor: v.observacao, opcional: v.tipo !== "Outra" || ["nivel", "funcao", "vinculo", "salario"].some((k) => marcou(v, k)) });
+    return h;
+  }
+  /** O anexo fica fora da parte redesenhada: escolher a pessoa ou marcar um grupo não perde o arquivo escolhido */
+  function anexoHtml(edicao) {
+    if (semCampoAnexo()) return '<p class="muted" style="font-size:12.5px">Para anexar documentos, falta o campo no Bitrix: um administrador roda Configuração → "Criar ou completar a estrutura".</p>';
+    const ja = edicao && Array.isArray(edicao.anexos) ? edicao.anexos.length : 0;
+    return c.campo({ nome: "anexos", rotulo: "Documentos", tipo: "arquivo", multiplo: true, opcional: true,
+      ajuda: "O aditivo, a carta de promoção ou o que formalizou a mudança. PDF, Word, Excel ou imagem, até 10 MB cada." + (ja ? " Já " + (ja === 1 ? "tem 1 documento; os novos entram junto." : "tem " + ja + " documentos; os novos entram junto.") : "") });
+  }
+  /** Gravar no card e no cadastro do membro (redesenhado com o resto) */
+  function opcoesHtml(r, v, edicao) {
+    const p = r.porChave[v.pessoa];
+    if (!v.tipo || !p) return "";
+    let h = "";
     const card = p.atual && p.atual.situacao !== "saiu" ? p.atual : null;
-    if (card) {
-      h += c.campo({ nome: "atualizarCard", rotulo: "Card do contrato", tipo: "simNao", valor: v.atualizarCard !== false,
-        textoCheck: "Gravar " + (t === "Mudança de vínculo" ? "o vínculo novo e o salário novo, se houver," : "o salário novo, se houver,") + " no card #" + card.id + " do HR | CONTRATOS (com o valor por extenso)" });
-    } else {
+    const vaiAoCard = marcou(v, "salario") || marcou(v, "vinculo");
+    if (vaiAoCard && card) {
+      const oque = [marcou(v, "vinculo") ? "o vínculo novo" : "", marcou(v, "salario") ? (comBolsa(p, v) ? "a bolsa nova" : "o salário novo") + " (com o valor por extenso)" : ""].filter(Boolean).join(" e ");
+      h += c.campo({ nome: "atualizarCard", rotulo: "Card do contrato", tipo: "simNao", valor: v.atualizarCard,
+        textoCheck: (edicao ? "Gravar de novo " : "Gravar ") + oque + " no card #" + card.id + " do HR | CONTRATOS",
+        ajuda: edicao ? "Marque se o card também precisa da correção." : "" });
+    } else if (vaiAoCard) {
       h += '<div class="aviso-atencao" style="margin-bottom:12px">' + esc(p.nome) + " não tem contrato em andamento ligado no HR | CONTRATOS: só a movimentação fica registrada. Para ligar, use \"Ligar card\" na página da pessoa.</div>";
     }
-    if (["Promoção", "Mudança de função ou área", "Mudança de vínculo"].indexOf(t) >= 0) {
-      h += c.campo({ nome: "atualizarMembro", rotulo: "Cadastro do membro", tipo: "simNao", valor: v.atualizarMembro !== false,
-        textoCheck: t === "Promoção" ? "Atualizar o nível, a senioridade, a função e a aba Carreira no app (sem o salário)" : t === "Mudança de vínculo" ? "Atualizar o modelo de contrato no app" : "Atualizar a função e a aba Carreira no app" });
+    if (marcou(v, "nivel") || marcou(v, "funcao") || marcou(v, "vinculo")) {
+      const oque = [marcou(v, "nivel") ? "nível e senioridade" : "", marcou(v, "funcao") ? "função" : "", marcou(v, "vinculo") ? "modelo de contrato" : "", edicao ? "" : "aba Carreira"].filter(Boolean);
+      h += c.campo({ nome: "atualizarMembro", rotulo: "Cadastro do membro", tipo: "simNao", valor: v.atualizarMembro,
+        textoCheck: "Atualizar no app: " + oque.join(", ") + " (sem o salário)",
+        ajuda: edicao ? "Marque se o cadastro também precisa da correção. A aba Carreira fica como está." : "" });
     }
     return h + '<p class="muted" style="font-size:12.5px;margin:4px 0 0">O app não avisa ninguém. A movimentação fica na tabela Movimentações, que só o RH lê.</p>';
   }
-  ui.acoes["mov-registrar"] = function (el) {
-    if (!ehRH() || !temTabela()) return;
-    const r = montado();
-    const v = { pessoa: el.dataset.pessoa && r.porChave[el.dataset.pessoa] ? el.dataset.pessoa : "", tipo: "", vigencia: E().ctx.hoje };
+  function redesenhar(f, r, v, edicao) {
+    f.querySelector("#form-mov-campos").innerHTML = camposHtml(r, v, edicao);
+    f.querySelector("#form-mov-opcoes").innerHTML = opcoesHtml(r, v, edicao);
+  }
+  /** Abre o formulário. v = os valores iniciais; edicao = o item, ao editar */
+  function abrirFormulario(r, v, edicao) {
     ui.abrirPainel({
-      titulo: "Registrar movimentação", sub: "Promoção, alteração salarial, mudança de vínculo ou de função. Entradas e saídas vêm do HR | CONTRATOS.", largo: true,
-      corpo: '<div id="form-mov">' + formRegistroHtml(r, v) + "</div>",
-      rodape: '<button class="btn" data-acao="mov-salvar">Registrar</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
+      titulo: edicao ? "Editar movimentação" : "Registrar movimentação", largo: true,
+      sub: edicao ? "Corrige o registro. O card do contrato e o cadastro do membro só mudam se você marcar." : "Promoção, alteração salarial, mudança de vínculo ou de função, uma ou várias de uma vez. Entradas e saídas vêm do HR | CONTRATOS.",
+      corpo: '<div id="form-mov"><div id="form-mov-campos">' + camposHtml(r, v, edicao) + '</div><div id="form-mov-anexo">' + anexoHtml(edicao) +
+        '</div><div id="form-mov-opcoes">' + opcoesHtml(r, v, edicao) + "</div></div>",
+      rodape: '<button class="btn" data-acao="mov-salvar"' + (edicao ? ' data-item="' + esc(edicao.id) + '"' : "") + ">" + (edicao ? "Salvar" : "Registrar") + '</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
       aoAbrir: (painel) => {
         const f = painel.querySelector("#form-mov");
         f.addEventListener("change", (ev) => {
-          const nome = ev.target && ev.target.name;
-          if (["pessoa", "tipo", "para"].indexOf(nome) < 0) return;
-          if (nome === "para" && ui.lerForm(f).tipo !== "Mudança de vínculo") return;
+          const nome = (ev.target && ev.target.name) || "";
+          if (["pessoa", "tipo", "vinculoPara", "nivelPara"].indexOf(nome) < 0 && nome.indexOf("m_") !== 0) return;
           const novo = ui.lerForm(f);
-          // pessoa ou tipo novos: o "de" e o salário atual voltam ao que a pessoa tem hoje
-          if (nome !== "para") Object.assign(novo, M.valoresAtuais(r.porChave[novo.pessoa], novo.tipo));
-          f.innerHTML = formRegistroHtml(r, novo);
+          delete novo.anexos;
+          const p = r.porChave[novo.pessoa];
+          // pessoa nova: os grupos voltam ao que ela tem hoje
+          if (nome === "pessoa") GRUPOS.forEach((k) => { delete novo[k]; });
+          // tipo novo: marca o que costuma mudar nele
+          if (nome === "tipo" && !edicao) {
+            Object.assign(novo, M.marcadasDoTipo(novo.tipo));
+            if (novo.tipo === "Promoção" && !novo.motivoSalario) novo.motivoSalario = "Promoção";
+          }
+          // o grupo que acabou de aparecer vem com o "atual" da pessoa (e, numa promoção, o nível seguinte)
+          const base = M.valoresAtuais(p, novo.tipo, niveis());
+          Object.keys(base).forEach((k) => { if (novo[k] === undefined) novo[k] = base[k]; });
+          if (!edicao) { novo.atualizarCard = novo.atualizarCard !== false; novo.atualizarMembro = novo.atualizarMembro !== false; }
+          redesenhar(f, r, novo, edicao);
+        });
+        // a conta do reajuste: o valor pelo % e o % pelo valor, sem redesenhar (o cursor fica onde está)
+        f.addEventListener("input", (ev) => {
+          const nome = (ev.target && ev.target.name) || "";
+          if (["salarioDe", "salarioPara", "salarioPct"].indexOf(nome) < 0) return;
+          const campo = (n) => f.querySelector('[name="' + n + '"]');
+          if (nome === "salarioPct") {
+            const novo = M.aplicarPct(campo("salarioDe").value, M.lerPct(campo("salarioPct").value));
+            if (novo !== null) campo("salarioPara").value = M.fmtReais(novo);
+          } else {
+            const r2 = M.reajuste(campo("salarioDe").value, campo("salarioPara").value);
+            campo("salarioPct").value = r2 ? String(Math.round(r2.pct * 10) / 10).replace(".", ",") : "";
+          }
+          const v = ui.lerForm(f);
+          const conta = f.querySelector("#mov-conta");
+          if (conta) conta.innerHTML = contaHtml(r.porChave[v.pessoa] || {}, v);
         });
       },
     });
+  }
+  ui.acoes["mov-registrar"] = function (el) {
+    if (!ehRH() || !podeRegistrar()) return;
+    const r = montado();
+    const pessoa = el.dataset.pessoa && r.porChave[el.dataset.pessoa] ? el.dataset.pessoa : "";
+    const v = Object.assign({ pessoa, tipo: "", vigencia: E().ctx.hoje, atualizarCard: true, atualizarMembro: true }, pessoa ? M.valoresAtuais(r.porChave[pessoa], "", niveis()) : {});
+    abrirFormulario(r, v, null);
   };
+  ui.acoes["mov-editar"] = function (el) {
+    if (!ehRH() || !podeRegistrar()) return;
+    const r = montado();
+    const it = (E().ctx.idx.porId.movimentacoes || {})[el.dataset.id];
+    if (!it || !r.porChave[el.dataset.pessoa]) return;
+    abrirFormulario(r, Object.assign(M.itemParaForm(it, niveis()), { pessoa: el.dataset.pessoa, atualizarCard: false, atualizarMembro: false }), it);
+  };
+
+  /** Os arquivos escolhidos no formato do Bitrix ([[nome, base64], ...]); confere tipo, tamanho e quantidade */
+  function conferirArquivos(arquivos) {
+    const ext = (GP.revisao && GP.revisao.EXTENSOES_ANEXO) || ["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg"];
+    const erros = [];
+    if (arquivos.length > 5) erros.push("Até 5 documentos por vez.");
+    arquivos.forEach((a) => {
+      const e = String(a.name || "").split(".").pop().toLowerCase();
+      if (ext.indexOf(e) < 0) erros.push(a.name + ": envie PDF, Word, Excel, PowerPoint ou imagem.");
+      else if (a.size > 10 * 1024 * 1024) erros.push(a.name + " passa de 10 MB.");
+    });
+    return erros;
+  }
   ui.acoes["mov-salvar"] = function (el) {
     const st = E(), ctx = st.ctx;
     const f = document.getElementById("form-mov");
     const d = ui.lerForm(f);
     const r = montado();
     const p = r.porChave[d.pessoa];
-    const erros = M.conferirRegistro(d, p);
+    const edicao = el.dataset.item ? (ctx.idx.porId.movimentacoes || {})[el.dataset.item] : null;
+    const arquivos = Array.isArray(d.anexos) ? d.anexos : [];
+    const erros = M.conferirRegistro(d, p).concat(conferirArquivos(arquivos));
     if (erros.length) { ui.erroNoPainel(erros.join(" ")); return; }
     const autor = { id: st.eu.id, nome: st.eu.nome + (st.verComo && st.euReal ? " (registrado por " + st.euReal.nome + ")" : "") };
-    const plano = M.planoRegistro({ pessoa: p, dados: d, autor, hoje: ctx.hoje });
+    const plano = M.planoRegistro({ pessoa: p, dados: d, autor, hoje: ctx.hoje, edicao });
     const avisos = [];
     ui.salvar(el, async () => {
-      const item = await ui.criar("movimentacoes", plano.item);
+      if (arquivos.length) {
+        // ao editar, os documentos que já estavam continuam (o Bitrix troca a lista inteira)
+        const ja = edicao && Array.isArray(edicao.anexos) ? edicao.anexos.filter((a) => a && a.id).map((a) => ({ id: a.id })) : [];
+        plano.item.anexos = ja.concat(await GP.telas.rotinas.arquivosParaBitrix(arquivos));
+      }
+      const item = edicao ? await ui.atualizar("movimentacoes", edicao.id, plano.item) : await ui.criar("movimentacoes", plano.item);
+      const itemId = edicao ? edicao.id : item.id;
       if (plano.negocio) {
         try {
           await st.repo.atualizarNegocio(plano.negocio.id, { campos: plano.negocio.campos });
           // a tela mostra o valor novo sem ler o funil de novo
           const n = ((st.mov && st.mov.dados && st.mov.dados.negocios) || []).find((x) => String(x.ID) === String(plano.negocio.id));
           if (n) Object.assign(n, plano.negocio.campos);
-          await ui.atualizar("movimentacoes", item.id, { cardAtualizado: true });
+          await ui.atualizar("movimentacoes", itemId, edicao && !edicao.negocioId ? { cardAtualizado: true, negocioId: plano.negocio.id } : { cardAtualizado: true });
           try { await st.repo.comentarNegocio(plano.negocio.id, plano.negocio.comentario); } catch (e) { console.warn("Comentário no card do contrato:", e); }
         } catch (e) { avisos.push("o card #" + plano.negocio.id + " do HR | CONTRATOS não foi atualizado (" + st.repo.mensagemErro(e) + "): ajuste o valor no card"); }
       }
       if (plano.membro) {
         try { await ui.atualizar("membros", p.membro.id, plano.membro); } catch (e) { avisos.push("o cadastro do membro não foi atualizado (" + st.repo.mensagemErro(e) + "): ajuste em Editar cadastro"); }
       }
-    }, { rotuloOcupado: "Registrando...", mensagem: "Movimentação registrada para " + p.nome + "." })
-      .then((ok) => { if (ok && avisos.length) setTimeout(() => ui.avisar("A movimentação foi registrada, mas " + avisos.join("; ") + ".", "erro"), 60); });
+    }, { rotuloOcupado: edicao ? "Salvando..." : "Registrando...", mensagem: edicao ? "Movimentação de " + p.nome + " corrigida." : "Movimentação registrada para " + p.nome + "." })
+      .then((ok) => { if (ok && avisos.length) setTimeout(() => ui.avisar("A movimentação foi " + (edicao ? "corrigida" : "registrada") + ", mas " + avisos.join("; ") + ".", "erro"), 60); });
   };
 
   GP.telas = GP.telas || {};

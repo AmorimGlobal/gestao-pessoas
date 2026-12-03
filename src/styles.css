@@ -256,6 +256,19 @@ table.tabela td.n, table.tabela th.n { text-align: right; font-variant-numeric: 
 .abas a:hover { color: var(--navy); }
 .abas a.ativo { color: var(--azul); border-bottom-color: var(--azul); }
 .abas a .qt { font-size: 11px; background: var(--sutil); border-radius: 10px; padding: 1px 7px; margin-left: 4px; color: var(--muted); }
+/* filtro rápido em pílulas (c.chips, Movimentações 03/12/2026) */
+.chips { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--sutil); border: 1px solid var(--borda); border-radius: 999px; }
+.chips button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 12.5px; padding: 6px 13px; border-radius: 999px; cursor: pointer; line-height: 1.3; }
+.chips button:hover { color: var(--navy); }
+.chips button.ativo { background: var(--card); color: var(--azul); box-shadow: 0 1px 2px rgba(20, 25, 55, .12); }
+.chips .qt { font-size: 11px; margin-left: 6px; opacity: .75; }
+/* registro de movimentação: os grupos marcados e a conta do reajuste */
+.mov-grupo { border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px 2px; margin-bottom: 12px; background: var(--card); }
+.mov-grupo > .t { font-weight: 600; font-size: 13px; color: var(--navy); margin-bottom: 10px; }
+.mov-marcar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.mov-marcar .escolha { display: inline-flex; margin: 0; font-weight: 600; }
+.mov-conta { font-size: 13px; color: var(--muted); margin: -4px 0 12px; }
+.mov-conta b { color: var(--navy); }
 
 /* ---------------- card do membro ---------------- */
 .ficha-topo { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }

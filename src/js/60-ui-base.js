@@ -134,6 +134,12 @@
     return '<nav class="abas">' + lista.map((a) => '<a href="' + a.rota + '" class="' + (a.chave === ativa ? "ativo" : "") + '">' + esc(a.rotulo) +
       (a.qt !== undefined && a.qt !== null ? '<span class="qt">' + a.qt + "</span>" : "") + "</a>").join("") + "</nav>";
   };
+  /** Filtro rápido em pílulas, com a contagem: lista = [{ valor, rotulo, qt? }], acao = o data-acao (lê data-valor) */
+  c.chips = function (lista, ativo, acao, rotuloAria) {
+    return '<div class="chips" role="group" aria-label="' + esc(rotuloAria || "Filtro") + '">' + lista.map((x) =>
+      '<button type="button" class="' + (String(x.valor) === String(ativo) ? "ativo" : "") + '" aria-pressed="' + (String(x.valor) === String(ativo)) + '" data-acao="' + esc(acao) + '" data-valor="' + esc(x.valor) + '">' +
+      esc(x.rotulo) + (x.qt !== undefined && x.qt !== null ? '<span class="qt">' + x.qt + "</span>" : "") + "</button>").join("") + "</div>";
+  };
   c.voltar = function (rota, texto) { return '<a class="voltar" href="' + rota + '">' + icone("voltar", 14) + esc(texto || "Voltar") + "</a>"; };
   c.dados = function (pares) {
     return '<div class="dados">' + pares.filter((p) => p).map((p) => '<div><div class="k">' + esc(p[0]) + '</div><div class="v">' + (p[2] ? p[1] : esc(p[1] || "—")) + "</div></div>").join("") + "</div>";

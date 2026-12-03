@@ -739,17 +739,25 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
    - **Como os cards se juntam:** pelo título, que é o nome da pessoa. Quem saiu e voltou tem dois cards e aparece uma vez só.
    - **Ligação com o Membros:** primeiro pelo campo novo "Card no HR | CONTRATOS (ID)" (`NEGOCIO_CONTRATO`, em Membros). Com o campo vazio, a ligação é pelo nome.
    - **O que não casou:** a aba Pessoas lista os cards em andamento sem pessoa no app e as pessoas ativas sem card. Quase sempre é o nome escrito diferente no Bitrix. O RH resolve em Movimentações → a pessoa → "Ligar card".
-3. **O que "Registrar movimentação" grava:**
-   - **Tabela Movimentações:** um item com tipo, vigência, de/para, salário anterior e novo, motivo, observações, o card do contrato e quem registrou.
-   - **Card do HR | CONTRATOS:** o valor atual, no formato que o funil já usa (salário com o valor por extenso; no estágio, a bolsa auxílio) e a forma de vínculo. A timeline do card recebe um comentário.
+3. **Registro completo (03/12/2026, depois do primeiro uso):**
+   - **Várias mudanças de uma vez:** um registro muda nível e senioridade, função ou área, vínculo e salário juntos. O tipo (promoção, alteração salarial...) só classifica e marca o que costuma mudar, e o RH marca o resto em "O que muda". Cada grupo marcado mostra o valor atual da pessoa, que dá para corrigir, e o novo.
+   - **Salário pelo valor ou pelo %:** o RH digita o valor novo ou o % de reajuste, e o app calcula o outro. A tela mostra a diferença por mês e o valor por extenso que vai para o card.
+   - **Nível da lista:** o nível novo sai da lista de Configuração → Cadastros → Níveis. Numa promoção, o app sugere o nível seguinte, e "Outro" deixa digitar. Sem a lista, o campo é de texto.
+   - **Documentos:** o aditivo, a carta de promoção ou outro documento vão anexados ao item (até 5 por vez, 10 MB cada). "Documentos", na linha do tempo, abre o item no Bitrix, onde ficam os arquivos.
+   - **Editar:** um registro feito pode ser corrigido. O card e o cadastro do membro só mudam se o RH marcar isso na correção, e a aba Carreira não ganha linha nova.
+   - **Filtros:** Ativos, Saíram e Todos, com a contagem, nas duas abas.
+4. **O que "Registrar movimentação" grava:**
+   - **Tabela Movimentações:** um item com tipo, vigência, o antes e o depois de cada grupo marcado, salário anterior e novo, motivo, observações, documentos, o card do contrato e quem registrou. Os primeiros itens, de antes do registro completo, guardavam a mudança em "De" e "Para"; o app continua lendo esses itens e, ao editar, passa para os campos novos.
+   - **Card do HR | CONTRATOS:** o valor atual, no formato que o funil já usa (salário com o valor por extenso; no estágio, a bolsa auxílio) e a forma de vínculo. A timeline do card recebe um comentário com o que mudou e o % do reajuste.
    - **Membros:** nível, senioridade, função, modelo de contrato e a linha da aba Carreira. **O salário nunca vai para o Membros**, porque as lideranças leem essa tabela.
-   - **Opções:** a gravação no card e a no Membros são caixas do formulário, marcadas por padrão.
+   - **Opções:** a gravação no card e a no Membros são caixas do formulário, marcadas por padrão no registro e desmarcadas na correção.
    - **Excluir:** apagar uma movimentação não desfaz o que foi gravado no card nem no Membros.
-4. **Permissões (à mão, em CRM → Configurações → Permissões):**
+   - **A entrada:** o card guarda o vínculo de hoje. Quando a pessoa mudou de vínculo pelo app, a linha do tempo mostra a entrada com o vínculo de antes da primeira mudança.
+5. **Permissões (à mão, em CRM → Configurações → Permissões):**
    - **Tabela Movimentações:** só o RH, com "Todos". Liderança, Coordenação, Membros e CEO ficam com "Nenhum", porque a tabela tem salário.
    - **Funil 7 (HR | CONTRATOS):** o RH precisa de **Ler e Editar com "Todos"**. O app lê os cards com o login de quem usa e grava o valor novo no card. As lideranças não precisam de nada no funil 7 para o app, e não devem receber, porque o card tem salário e dados pessoais.
    - **No app:** só a visão RH vê o menu e a rota; as outras visões veem "As movimentações ficam só com o RH". O servidor (`lib/contexto-servidor.js`) não lê a tabela.
-5. **Para ligar:**
-   - Um administrador roda Configuração → "Criar ou completar a estrutura", que cria a tabela Movimentações e o campo `NEGOCIO_CONTRATO` em Membros.
+6. **Para ligar:**
+   - Um administrador roda Configuração → "Criar ou completar a estrutura", que cria a tabela Movimentações e o campo `NEGOCIO_CONTRATO` em Membros. Com a tabela criada antes do registro completo, rodar de novo cria os campos novos (nível, senioridade, função e vínculo de antes e de depois, e Documentos). Sem eles, a tela consulta e avisa que o registro precisa da estrutura.
    - O funil fica em Configuração → Cadastros → "Funil de contratos" (padrão 7).
    - Sem a tabela, a tela mostra as entradas, as saídas e as promoções, e avisa que o registro precisa da estrutura.

@@ -126,7 +126,8 @@ test("montar: a linha do tempo tem entradas, saídas, a promoção aprovada e o 
   assert.deepEqual(ot.map((e) => e.tipo), ["Entrada", "Saída", "Entrada", "Promoção"]);
   assert.equal(ot[1].voluntaria, true);
   assert.equal(ot[3].origem, "promocao");
-  assert.equal(ot[3].para, "Analista II · Pleno");
+  assert.deepEqual(ot[3].mud.nivel, { de: "Analista I", para: "Analista II" });
+  assert.deepEqual(M.descreverMudancas(ot[3]), ["nível: Analista I → Analista II", "senioridade: Pleno"]);
   const bianca = r.pessoas.find((x) => x.nome === "Bianca Reis");
   assert.equal(bianca.situacao, "saiu");
   assert.equal(bianca.eventos[1].tipo, "Saída");
@@ -157,11 +158,42 @@ test("resumo do ano: sem datas futuras nem saídas sem data", () => {
 test("registrar: confere o formulário", () => {
   const r = cenario();
   const ana = r.porChave.m1;
-  assert.deepEqual(M.conferirRegistro({ tipo: "Alteração salarial", vigencia: "2026-12-01" }, ana), ["Informe o salário novo."]);
-  assert.deepEqual(M.conferirRegistro({ tipo: "Alteração salarial", vigencia: "2026-12-01", salarioPara: "muito" }, ana), ["O salário novo não é um valor em reais (ex.: R$ 3.500,00)."]);
-  assert.deepEqual(M.conferirRegistro({ tipo: "Promoção", vigencia: "" }, ana), ["Informe a data em que vale.", "Informe o nível novo."]);
+  const sal = { tipo: "Alteração salarial", vigencia: "2026-12-01", m_salario: true, salarioDe: "R$ 4.200,00" };
+  assert.deepEqual(M.conferirRegistro(sal, ana), ["Informe o salário novo."]);
+  assert.deepEqual(M.conferirRegistro(Object.assign({}, sal, { salarioPara: "muito" }), ana), ["O salário novo não é um valor em reais (ex.: R$ 3.500,00)."]);
+  assert.deepEqual(M.conferirRegistro(Object.assign({}, sal, { salarioPara: "4200" }), ana), ["O salário novo é igual ao atual."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Alteração salarial", vigencia: "2026-12-01" }, ana), ["Marque o que muda."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Alteração salarial", vigencia: "2026-12-01", m_vinculo: true, vinculoDe: "Associado", vinculoPara: "PJ" }, ana),
+    ["Uma alteração salarial precisa do salário novo: marque o salário."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Promoção", vigencia: "", m_nivel: true }, ana), ["Informe a data em que vale.", "Informe o nível novo."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Promoção", vigencia: "2026-12-01", m_salario: true, salarioPara: "5000" }, ana), ["Uma promoção muda o nível ou a função: marque um dos dois."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Promoção", vigencia: "2026-12-01", m_nivel: true, nivelDe: "Analista II", nivelPara: "Analista II", senioridadeDe: "Pleno", senioridade: "Pleno" }, ana),
+    ["O nível e a senioridade novos são iguais aos atuais."]);
+  // só a senioridade muda: vale
+  assert.deepEqual(M.conferirRegistro({ tipo: "Promoção", vigencia: "2026-12-01", m_nivel: true, nivelDe: "Analista II", nivelPara: "Analista II", senioridadeDe: "Pleno", senioridade: "Sênior" }, ana), []);
+  // "Outro" na lista de níveis: vale o digitado
+  assert.deepEqual(M.conferirRegistro({ tipo: "Promoção", vigencia: "2026-12-01", m_nivel: true, nivelPara: M.OUTRO_NIVEL, nivelParaOutro: "" }, ana), ["Informe o nível novo."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Mudança de vínculo", vigencia: "2026-12-01", m_vinculo: true, vinculoDe: "PJ", vinculoPara: "PJ" }, ana), ["O vínculo novo é igual ao atual."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Mudança de função ou área", vigencia: "2026-12-01", m_funcao: true }, ana), ["Informe a função ou a área nova."]);
+  assert.deepEqual(M.conferirRegistro({ tipo: "Outra", vigencia: "2026-12-01" }, ana), ["Descreva o que mudou."]);
   assert.deepEqual(M.conferirRegistro({ tipo: "Outra", vigencia: "2026-12-01", observacao: "Mudou de cidade" }, ana), []);
-  assert.ok(M.conferirRegistro({ tipo: "Promoção", vigencia: "2026-12-01", para: "X" }, r.pessoas.find((x) => x.nome === "Rodrigo Nunes"))[0].indexOf("Membros") > 0);
+  assert.ok(M.conferirRegistro({ tipo: "Promoção", vigencia: "2026-12-01", m_nivel: true, nivelPara: "X" }, r.pessoas.find((x) => x.nome === "Rodrigo Nunes"))[0].indexOf("Membros") > 0);
+});
+
+test("reajuste: o valor pelo % e o % pelo valor", () => {
+  assert.equal(M.lerPct("10"), 10);
+  assert.equal(M.lerPct("7,5%"), 7.5);
+  assert.equal(M.lerPct(" -3 "), -3);
+  assert.equal(M.lerPct("muito"), null);
+  assert.equal(M.aplicarPct("R$ 3.800,00", 10), 4180);
+  assert.equal(M.aplicarPct(3333.33, 7.5), 3583.33);
+  assert.equal(M.aplicarPct("", 10), null);
+  assert.equal(M.fmtPct(10), "+10%");
+  assert.equal(M.fmtPct(10.456), "+10,5%");
+  assert.equal(M.fmtPct(-5), "-5%");
+  assert.equal(M.textoReajuste("R$ 3.800,00", "4.180"), "+ R$ 380,00 (+10%)");
+  assert.equal(M.textoReajuste(4000, 3800), "- R$ 200,00 (-5%)");
+  assert.equal(M.textoReajuste("", 3800), "");
 });
 
 test("registrar: o reajuste vai para o card (número e extenso) e nunca para o Membros", () => {
@@ -170,46 +202,115 @@ test("registrar: o reajuste vai para o card (número e extenso) e nunca para o M
   const v = M.valoresAtuais(ana, "Alteração salarial");
   assert.equal(v.salarioDe, "R$ 4.200,00");
   const pl = M.planoRegistro({ pessoa: ana, autor: { id: "6", nome: "Helena Costa" }, hoje: HOJE,
-    dados: { tipo: "Alteração salarial", vigencia: "2026-12-01", salarioDe: v.salarioDe, salarioPara: "4.500", motivoSalario: "Mérito", atualizarCard: true, atualizarMembro: true } });
+    dados: { tipo: "Alteração salarial", vigencia: "2026-12-01", m_salario: true, salarioDe: v.salarioDe, salarioPara: "4.500", motivoSalario: "Mérito", atualizarCard: true, atualizarMembro: true } });
   assert.equal(pl.item.titulo, "Alteração salarial · Ana Souza");
   assert.equal(pl.item.membroId, "1");
   assert.equal(pl.item.responsavel, "6");
   assert.equal(pl.item.salarioPara, "R$ 4.500,00");
   assert.equal(pl.item.negocioId, "1");
   assert.deepEqual(pl.negocio.campos, { [C.salario]: "R$4.500,00", [C.salarioExtenso]: "quatro mil e quinhentos reais" });
-  assert.match(pl.negocio.comentario, /Salário: R\$ 4\.200,00 → R\$ 4\.500,00 \(Mérito\)/);
+  assert.match(pl.negocio.comentario, /Salário: R\$ 4\.200,00 → R\$ 4\.500,00 \(\+7,1%, Mérito\)/);
   assert.match(pl.negocio.comentario, /Por Helena Costa em 03\/12\/2026\./);
   assert.equal(pl.membro, null);
   // sem marcar "atualizar o card": só a movimentação
-  assert.equal(M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Alteração salarial", vigencia: "2026-12-01", salarioPara: "4500" } }).negocio, null);
+  assert.equal(M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Alteração salarial", vigencia: "2026-12-01", m_salario: true, salarioPara: "4500" } }).negocio, null);
+  // o grupo desmarcado não grava (o salário digitado e depois desmarcado fica de fora)
+  const semSal = M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Outra", vigencia: "2026-12-01", salarioPara: "4500", observacao: "x", atualizarCard: true } });
+  assert.equal(semSal.item.salarioPara, "");
+  assert.equal(semSal.negocio, null);
 });
 
 test("registrar: estágio grava a bolsa; mudar para PJ grava o vínculo, o salário e o contrato do membro", () => {
   const r = cenario();
   const katia = r.porChave.m3;
-  const bolsa = M.planoRegistro({ pessoa: katia, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Alteração salarial", vigencia: "2026-12-01", salarioPara: "1500", atualizarCard: true } });
+  const bolsa = M.planoRegistro({ pessoa: katia, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Alteração salarial", vigencia: "2026-12-01", m_salario: true, salarioPara: "1500", atualizarCard: true } });
   assert.deepEqual(bolsa.negocio.campos, { [C.bolsa]: "R$1.500,00 (Mil e quinhentos reais)" });
   const pj = M.planoRegistro({ pessoa: katia, autor: { id: "6" }, hoje: HOJE,
-    dados: { tipo: "Mudança de vínculo", vigencia: "2026-12-01", de: "Estágio Profissional", para: "PJ", salarioPara: "R$ 3.000,00", atualizarCard: true, atualizarMembro: true } });
+    dados: { tipo: "Mudança de vínculo", vigencia: "2026-12-01", m_vinculo: true, m_salario: true, vinculoDe: "Estágio Profissional", vinculoPara: "PJ", salarioPara: "R$ 3.000,00", atualizarCard: true, atualizarMembro: true } });
   assert.deepEqual(pj.negocio.campos, { [C.salario]: "R$3.000,00", [C.salarioExtenso]: "três mil reais", [C.vinculo]: "PJ" });
-  assert.deepEqual(pj.membro, { contrato: "PJ" });
+  assert.deepEqual(pj.membro, { contrato: "PJ", carreira: "2026-12-01 · vínculo: de Estágio Profissional para PJ · mudança de vínculo registrada pelo RH" });
   assert.match(pj.negocio.comentario, /Vínculo: Estágio Profissional → PJ\./);
 });
 
 test("registrar: a promoção atualiza nível, senioridade, função e a aba Carreira do membro", () => {
   const r = cenario();
   const ana = r.porChave.m1;
-  assert.equal(M.valoresAtuais(ana, "Promoção").de, "Analista II");
+  const NIVEIS = ["Analista I", "Analista II", "Analista III", "Especialista"];
+  assert.equal(M.valoresAtuais(ana, "Promoção", NIVEIS).nivelDe, "Analista II");
+  assert.equal(M.valoresAtuais(ana, "Promoção", NIVEIS).nivelPara, "Analista III"); // o seguinte na lista
+  assert.equal(M.valoresAtuais(ana, "Alteração salarial", NIVEIS).nivelPara, "");
+  assert.equal(M.proximoNivel("especialista", NIVEIS), "");
+  assert.equal(M.proximoNivel("Diretor", NIVEIS), "");
   const pl = M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE,
-    dados: { tipo: "Promoção", vigencia: "2026-12-01", de: "Analista II", para: "Analista III", senioridade: "Sênior", funcao: "Coordenação de vistos", atualizarCard: true, atualizarMembro: true } });
-  assert.equal(pl.negocio, null); // sem salário novo, nada muda no card
+    dados: { tipo: "Promoção", vigencia: "2026-12-01", m_nivel: true, m_funcao: true, nivelDe: "Analista II", nivelPara: "Analista III", senioridadeDe: "Pleno", senioridade: "Sênior",
+      funcaoDe: "Imigração · Analista", funcao: "Coordenação de vistos", atualizarCard: true, atualizarMembro: true } });
+  assert.equal(pl.negocio, null); // sem salário nem vínculo, nada muda no card
   assert.deepEqual(pl.membro, {
     nivel: "Analista III", senioridade: "Sênior", funcao: "Coordenação de vistos",
-    carreira: "2025-12-15 · de Analista I para Analista II\n2026-12-01 · de Analista II para Analista III (Coordenação de vistos) · promoção registrada pelo RH",
+    carreira: "2025-12-15 · de Analista I para Analista II\n2026-12-01 · de Analista II para Analista III, Sênior (Coordenação de vistos) · promoção registrada pelo RH",
   });
-  const funcao = M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Mudança de função ou área", vigencia: "2026-12-01", de: "Imigração · Analista", para: "Negócios · Analista", atualizarMembro: true } });
+  const funcao = M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Mudança de função ou área", vigencia: "2026-12-01", m_funcao: true, funcaoDe: "Imigração · Analista", funcao: "Negócios · Analista", atualizarMembro: true } });
   assert.equal(funcao.membro.funcao, "Negócios · Analista");
-  assert.match(funcao.membro.carreira, /função: de Imigração · Analista para Negócios · Analista · registrada pelo RH$/);
+  assert.match(funcao.membro.carreira, /função: de Imigração · Analista para Negócios · Analista · mudança de função ou área registrada pelo RH$/);
+  // "Outro" na lista: grava o nível digitado
+  const outro = M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, dados: { tipo: "Promoção", vigencia: "2026-12-01", m_nivel: true, nivelPara: M.OUTRO_NIVEL, nivelParaOutro: " Consultor  Sênior " } });
+  assert.equal(outro.item.nivelPara, "Consultor Sênior");
+});
+
+test("registro completo: promoção com salário e vínculo novos de uma vez", () => {
+  const r = cenario();
+  const ana = r.porChave.m1;
+  const pl = M.planoRegistro({ pessoa: ana, autor: { id: "6", nome: "Helena Costa" }, hoje: HOJE,
+    dados: { tipo: "Promoção", vigencia: "2027-01-01", m_nivel: true, m_salario: true, m_vinculo: true, nivelDe: "Analista II", nivelPara: "Especialista", senioridadeDe: "Pleno", senioridade: "Pleno",
+      vinculoDe: "Associado", vinculoPara: "PJ", salarioDe: "R$ 4.200,00", salarioPct: "20", salarioPara: "R$ 5.040,00", motivoSalario: "Promoção", observacao: "Carta assinada",
+      atualizarCard: true, atualizarMembro: true } });
+  assert.deepEqual([pl.item.nivelDe, pl.item.nivelPara, pl.item.vinculoDe, pl.item.vinculoPara, pl.item.salarioDe, pl.item.salarioPara],
+    ["Analista II", "Especialista", "Associado", "PJ", "R$ 4.200,00", "R$ 5.040,00"]);
+  assert.equal(pl.item.funcao, ""); // a função não foi marcada
+  assert.equal(pl.item.de, "");
+  assert.deepEqual(pl.negocio.campos, { [C.salario]: "R$5.040,00", [C.salarioExtenso]: "cinco mil e quarenta reais", [C.vinculo]: "PJ" });
+  assert.equal(pl.negocio.comentario, [
+    "[B]Movimentação registrada no app Gestão de Pessoas[/B]", "Promoção, a partir de 01/01/2027.", "Nível: Analista II → Especialista.", "Vínculo: Associado → PJ.",
+    "Salário: R$ 4.200,00 → R$ 5.040,00 (+20%, Promoção).", "Observações: Carta assinada", "Por Helena Costa em 03/12/2026.",
+  ].join("\n"));
+  // a senioridade igual não vai como mudança; o salário nunca vai para o Membros
+  assert.deepEqual(Object.keys(pl.membro).sort(), ["carreira", "contrato", "nivel", "senioridade"]);
+  assert.match(pl.membro.carreira, /\n2027-01-01 · de Analista II para Especialista · vínculo: de Associado para PJ · promoção registrada pelo RH$/);
+  // na linha do tempo: as três mudanças
+  const ev = M.montar({ negocios: [], etapas: [], membros: [ana.membro], nomeDe: (m) => m.titulo, movimentacoes: [Object.assign({ id: "77", membroId: "1" }, pl.item)], hoje: HOJE }).porChave.m1.eventos.find((e) => e.origem === "app");
+  assert.deepEqual(M.descreverMudancas(ev), ["nível: Analista II → Especialista", "vínculo: Associado → PJ", "salário: R$ 4.200,00 → R$ 5.040,00 (+20%, Promoção)"]);
+  // o card já diz PJ, mas a entrada foi como Associado (o "de" da mudança de vínculo)
+  const comCard = M.montar({ negocios: [card("1", "Ana Souza", "C7:3", { [C.entrada]: "2024-03-11", [C.vinculo]: "PJ", [C.salario]: "R$5.040,00" })], etapas: ETAPAS,
+    membros: [ana.membro], nomeDe: (m) => m.titulo, movimentacoes: [Object.assign({ id: "77", membroId: "1" }, pl.item)], hoje: "2027-02-01" }).porChave.m1;
+  assert.deepEqual([comCard.eventos[0].tipo, comCard.eventos[0].para, comCard.eventos[0].detalhe], ["Entrada", "Associado", "como Associado"]);
+  assert.equal(comCard.vinculo, "PJ");
+});
+
+test("editar: o item volta ao formulário (os antigos também) e a correção não repete a Carreira", () => {
+  const r = cenario();
+  const ana = r.porChave.m1;
+  // item antigo, com a mudança em "de"/"para"
+  const antigo = { id: "40", membroId: "1", tipo: "Promoção", vigencia: "2025-12-15", de: "Analista I", para: "Analista II", senioridade: "Pleno", observacao: "" };
+  assert.deepEqual(M.mudancasDoItem(antigo), { nivel: { de: "Analista I", para: "Analista II" }, senioridade: { de: "", para: "Pleno" } });
+  const v = M.itemParaForm(antigo, ["Analista I", "Analista II"]);
+  assert.deepEqual([v.m_nivel, v.m_salario, v.m_funcao, v.m_vinculo], [true, false, false, false]);
+  assert.deepEqual([v.nivelDe, v.nivelPara, v.nivelParaOutro, v.senioridade], ["Analista I", "Analista II", "", "Pleno"]);
+  // nível fora da lista: "Outro" com o texto
+  assert.deepEqual([M.itemParaForm(antigo, ["Júnior"]).nivelPara, M.itemParaForm(antigo, ["Júnior"]).nivelParaOutro], [M.OUTRO_NIVEL, "Analista II"]);
+  // a correção: sem responsável nem autor novos, "de"/"para" limpos, comentário de correção e sem linha nova na Carreira
+  const pl = M.planoRegistro({ pessoa: ana, autor: { id: "9", nome: "Outra pessoa" }, hoje: HOJE, edicao: Object.assign({ negocioId: "1" }, antigo),
+    dados: Object.assign({}, v, { m_salario: true, salarioDe: "R$ 3.400,00", salarioPara: "R$ 3.800,00", atualizarCard: true, atualizarMembro: true }) });
+  assert.equal(pl.item.responsavel, undefined);
+  assert.equal(pl.item.autor, undefined);
+  assert.equal(pl.item.para, "");
+  assert.equal(pl.item.nivelPara, "Analista II");
+  assert.match(pl.negocio.comentario, /^\[B\]Movimentação corrigida no app/);
+  assert.equal(pl.membro.carreira, undefined);
+  assert.equal(pl.membro.nivel, "Analista II");
+  // o item de outro contrato não mexe no card atual
+  const outroCard = M.planoRegistro({ pessoa: ana, autor: { id: "6" }, hoje: HOJE, edicao: Object.assign({ negocioId: "11" }, antigo),
+    dados: Object.assign({}, v, { m_salario: true, salarioPara: "R$ 3.800,00", atualizarCard: true }) });
+  assert.equal(outroCard.negocio, null);
 });
 
 test("CSV: uma linha por movimentação, com o salário e a origem", () => {
