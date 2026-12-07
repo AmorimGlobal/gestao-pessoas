@@ -215,6 +215,32 @@
     return { modalidades: [], falta: 0, completo: true, foraDaRegra: !fecha, dias };
   }
   const SITUACAO_CURTA = { NEW: "Aguardando o RH", AG_LIDERANCA: "Aguardando a liderança", SUCCESS: "Aprovada" };
+
+  /* ---------------- grupo que não tira férias junto (pedido do RH de 07/12/2026) ----------------
+     Uma lista de pessoas (as coordenações) que não ficam de férias ao mesmo tempo, e quem valida os pedidos delas (a CEO).
+     Fica na configuração do app (config.feriasGrupo = { pessoas: [{id, nome}], validador: {id, nome} }), que só um
+     administrador grava: o repositório é público, então os nomes não ficam no código. Todo pedido de quem está no grupo
+     (férias e day off) vai direto para quem valida, sem passar pelo RH, que só acompanha. Entre as pessoas do grupo, a
+     data fica com quem pediu primeiro, como na regra da equipe; o grupo sai da regra da equipe de cada uma. */
+  const idDe = (x) => String((x && typeof x === "object" ? x.id : x) || "");
+  function grupoDe(ctx) {
+    const g = (ctx && ctx.config && ctx.config.feriasGrupo) || {};
+    const ids = (g.pessoas || []).map(idDe).filter(Boolean);
+    const validador = idDe(g.validador);
+    if (!ids.length || !validador) return null;
+    const pessoas = {};
+    ids.forEach((i) => { pessoas[i] = true; });
+    return { ids, pessoas, validador };
+  }
+  /** Está no grupo (e não é quem valida: quem valida segue o fluxo normal) */
+  function noGrupo(ctx, uid) { const g = grupoDe(ctx); return !!(g && g.pessoas[String(uid)] && g.validador !== String(uid)); }
+  /** O pedido x conta como "da mesma equipe" de quem é uid (para as reservas e os conflitos): no grupo, as outras
+      pessoas do grupo; fora dele, quem tem a mesma liderança direta e não está no grupo */
+  function mesmaEquipe(ctx, uid, lid, x) {
+    if (String(x.responsavel) === String(uid)) return false;
+    if (noGrupo(ctx, uid)) return noGrupo(ctx, x.responsavel);
+    return !!lid && String(x.lideranca) === String(lid) && !noGrupo(ctx, x.responsavel);
+  }
   const minuscula = (s) => { const t = String(s || ""); return t.charAt(0).toLowerCase() + t.slice(1); };
   /** As férias da equipe que ocupam datas: pedidos em andamento e aprovados de quem tem a mesma liderança direta.
       A semana de férias coletivas fica de fora (metade da equipe sai junto). Entram também os períodos que essa
@@ -224,7 +250,7 @@
     const lid = dadosDaPessoa(ctx, uid).lideranca;
     if (!lid) return [];
     const ferias = itensDe(ctx)
-      .filter((p) => p.tipo === "Férias" && !ehColetiva(p) && p.estagio !== "FAIL" && p.inicio && String(p.responsavel) !== String(uid) && String(p.lideranca) === String(lid))
+      .filter((p) => p.tipo === "Férias" && !ehColetiva(p) && p.estagio !== "FAIL" && p.inicio && mesmaEquipe(ctx, uid, lid, p))
       .map((p) => Object.assign({ inicio: p.inicio, fim: fimDe(p), situacao: SITUACAO_CURTA[p.estagio] || p.estagio }, o.comNomes ? { id: p.id, responsavel: String(p.responsavel), criadoEm: p.criadoEm } : {}));
     const bloqueios = bloqueiosDe(ctx, lid).map((p) => Object.assign({ inicio: p.inicio, fim: fimDe(p), situacao: "Bloqueado pela liderança", bloqueio: true }, o.comNomes ? { id: p.id } : {}));
     return ferias.concat(bloqueios).sort(porInicio);
@@ -245,7 +271,7 @@
       else if ((o.outros || []).some((x) => cruzam(per, { inicio: x.inicio, fim: fimDe(x) }))) bloqueio = "você já tem um pedido nesse período";
       else if ((o.evitar || []).some((x) => cruzam(per, x))) bloqueio = "cruza o outro período";
       else if (naEquipe.some((x) => x.bloqueio)) bloqueio = "bloqueado pela liderança";
-      else if (naEquipe.length) bloqueio = "já reservado na equipe";
+      else if (naEquipe.length) bloqueio = o.pessoa && o.pessoa.grupo ? "já reservado no seu grupo de férias" : "já reservado na equipe";
       lista.push(Object.assign(per, { bloqueio }));
     }
     return lista;
@@ -261,11 +287,14 @@
     const id = String(uid);
     const u = dom.pessoa(ctx, id);
     const m = ctx.idx.membroPorUsuario[id] || null;
-    const lid = m ? dom.liderancaEfetiva(ctx, m) : dom.liderancaNaEstrutura(ctx.idx.depto, id, u.departamentos || []).id;
+    const lid0 = m ? dom.liderancaEfetiva(ctx, m) : dom.liderancaNaEstrutura(ctx.idx.depto, id, u.departamentos || []).id;
+    // no grupo que não tira férias junto (07/12/2026), quem valida é a pessoa da configuração (a CEO)
+    const grupo = noGrupo(ctx, id);
+    const lid = grupo ? grupoDe(ctx).validador : lid0;
     const sigla = m ? (/BA/.test(m.cidade || "") ? "BA" : "SP") : (/\b(BA|Bahia|Salvador)\b/i.test((u.estado || "") + " " + (u.cidade || "")) ? "BA" : "SP");
     return {
       id, nome: u.nome, email: u.email || "", contrato: (m && m.contrato) || "", ingresso: (m && m.ingresso) || "", registro: u.registro || "",
-      sigla, aniversario: u.aniversario || "", lideranca: lid && lid !== id ? String(lid) : "",
+      sigla, aniversario: u.aniversario || "", lideranca: lid && lid !== id ? String(lid) : "", grupo,
     };
   }
 
@@ -338,8 +367,8 @@
       const reservas = o.reservas || reservasDaEquipe(ctx, pessoa.id);
       const choque = reservas.find((x) => x.bloqueio && cruzam(per, x)) || reservas.find((x) => cruzam(per, x));
       if (choque && choque.bloqueio) erros.push("A sua liderança bloqueou o período de " + periodoCurto(choque) + " (alta demanda): nele não dá para pedir férias.");
-      else if (choque) erros.push("Já reservado na sua equipe: " + periodoCurto(choque) + " (" + minuscula(choque.situacao) + "). A data fica com quem pediu primeiro.");
-      else ok.push("Sem conflito na equipe.");
+      else if (choque) erros.push((pessoa.grupo ? "Já reservado no seu grupo de férias: " : "Já reservado na sua equipe: ") + periodoCurto(choque) + " (" + minuscula(choque.situacao) + "). A data fica com quem pediu primeiro.");
+      else ok.push(pessoa.grupo ? "Sem conflito no seu grupo de férias." : "Sem conflito na equipe.");
       const meu = outros.find((x) => cruzam(per, { inicio: x.inicio, fim: fimDe(x) }));
       if (meu) erros.push("Você já tem " + (meu.estagio === "SUCCESS" ? "uma ausência aprovada" : "um pedido em andamento") + " nesse período (" + nomeDoPedido(meu) + ", " + periodoCurto(meu) + ").");
       return { erros, fora, ok, dias };
@@ -416,7 +445,7 @@
       Sem liderança direta no Bitrix, o RH decide. O day off segue o fluxo de 04/11: o RH autoriza, depois a liderança. */
   const vaiDireto = (p) => !!p && p.tipo === "Férias";
   /** A etapa em que o pedido nasce: "Aguardando a liderança" (férias com liderança direta) ou "Aguardando o RH" */
-  function estagioInicial(p, pessoa) { return vaiDireto(p) && pessoa && pessoa.lideranca ? "AG_LIDERANCA" : "NEW"; }
+  function estagioInicial(p, pessoa) { return pessoa && pessoa.lideranca && (vaiDireto(p) || pessoa.grupo) ? "AG_LIDERANCA" : "NEW"; }
   /** O pedido foi direto para a liderança, sem passar pelo RH */
   const semRH = (p) => ehPedido(p) && !p.rhDecisao && (p.estagio === "AG_LIDERANCA" || !!p.liderancaDecisao);
   /** O RH responde em até 3 dias úteis (5 na pausa contratual), contados do pedido */
@@ -481,8 +510,8 @@
       bloqueiosDe(ctx, p.lideranca).filter((b) => cruzam({ inicio: p.inicio, fim: fimDe(p) }, { inicio: b.inicio, fim: fimDe(b) }))
         .forEach((b) => itens.push({ ok: false, texto: "Cai num período bloqueado pela liderança (" + periodoCurto(b) + ")" }));
       const conflitos = itensDe(ctx).filter((x) => x.id !== p.id && x.tipo === "Férias" && !ehColetiva(x) && x.estagio !== "FAIL" && x.inicio &&
-        String(x.responsavel) !== String(p.responsavel) && p.lideranca && String(x.lideranca) === String(p.lideranca) && cruzam({ inicio: p.inicio, fim: fimDe(p) }, { inicio: x.inicio, fim: fimDe(x) }));
-      if (!conflitos.length) itens.push({ ok: true, texto: "Sem conflito na equipe" });
+        mesmaEquipe(ctx, p.responsavel, p.lideranca, x) && cruzam({ inicio: p.inicio, fim: fimDe(p) }, { inicio: x.inicio, fim: fimDe(x) }));
+      if (!conflitos.length) itens.push({ ok: true, texto: noGrupo(ctx, p.responsavel) ? "Sem conflito no grupo de férias" : "Sem conflito na equipe" });
       conflitos.forEach((x) => {
         const antes = String(x.criadoEm || "") < String(p.criadoEm || "");
         itens.push({ ok: false, texto: "Cruza com " + dom.pessoa(ctx, x.responsavel).nome + " (" + periodoCurto(x) + ", " + minuscula(SITUACAO_CURTA[x.estagio] || x.estagio) + "), pedido " + (antes ? "antes deste: a data fica com essa pessoa" : "depois deste: a data fica com este pedido") });
@@ -553,7 +582,7 @@
     EMAIL_RH, TIPOS, PRAZOS, FERIAS_ANO, PARCELAS, MODALIDADES, MESES_PARA_PEDIR, MESES_PARA_SAIR, PAUSA_MAX, POLITICA, NOME_TIPO, SITUACAO_CURTA,
     diasCorridos, periodo, periodoCurto, pedidosDe, dadosDaPessoa, conferirPedido, ehColetiva, nomeDoPedido,
     cicloDe, proximoCiclo, semanasColetivas, aberturaColetiva, coletivaAberta, addMeses, segueALei, liberacao, partesDoCiclo, coletivaDoCiclo, restanteDoCiclo,
-    reservasDaEquipe, opcoesDeInicio, conferenciaParaDecidir, prioridadeColetiva, fimDe, proximaSegunda,
+    grupoDe, noGrupo, mesmaEquipe, reservasDaEquipe, opcoesDeInicio, conferenciaParaDecidir, prioridadeColetiva, fimDe, proximaSegunda,
     ehBloqueio, bloqueiosDe, bloqueiosVisiveis,
     registradas, visiveisPara, proximas,
     ehPedido, CONFIRMADO_PELO_RH, vaiDireto, estagioInicial, semRH, prazoRH, prazoLideranca, situacao, paraRH, paraLideranca, pedidosVisiveis, decisorDoPedido,

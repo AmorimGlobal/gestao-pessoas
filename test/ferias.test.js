@@ -431,6 +431,54 @@ test("notificações: o lido é de cada pessoa, e o calendário mudado pelo RH a
   assert.ok(!N.notificacoesDe(ctx, "6").some((n) => /calendário de feriados/.test(n.titulo)), "o próprio RH não precisa do aviso");
 });
 
+test("grupo que não tira férias junto (pedido do RH, 07/12/2026): direto para quem valida, sem o RH, e a data fica com quem pediu primeiro", () => {
+  // o grupo de verdade fica só na configuração (repositório público); aqui, as lideranças da demonstração e o RH
+  const GRUPO = { pessoas: ["1", "2", "3", "4", "5", "6"].map((id) => ({ id, nome: "Pessoa " + id })), validador: { id: "1", nome: "Beatriz Amorim" } };
+  const comGrupo = (uid) => { const ctx = contexto(uid); ctx.config = Object.assign({}, ctx.config, { feriasGrupo: GRUPO }); return ctx; };
+  const ctx = comGrupo("6");
+  // sem quem valida (ou sem pessoas), o grupo não liga
+  assert.equal(F.grupoDe(contexto("6")), null);
+  assert.equal(F.grupoDe(Object.assign(contexto("6"), { config: { feriasGrupo: { pessoas: GRUPO.pessoas } } })), null);
+  assert.ok(F.noGrupo(ctx, "3") && F.noGrupo(ctx, "6"));
+  assert.ok(!F.noGrupo(ctx, "1"), "quem valida segue o caminho de sempre");
+  assert.ok(!F.noGrupo(ctx, "100"));
+  // quem está no grupo: a liderança do pedido é quem valida, e o day off também vai direto (sem o RH)
+  const carla = pessoa(ctx, "3");
+  assert.deepEqual([carla.lideranca, carla.grupo], ["1", true]);
+  assert.equal(F.estagioInicial({ tipo: "Day off" }, carla), "AG_LIDERANCA");
+  assert.equal(F.estagioInicial({ tipo: "Férias" }, carla), "AG_LIDERANCA");
+  // para os outros, nada muda: o day off da Ana passa pelo RH, e a liderança dela continua a Carla
+  const ana = pessoa(ctx, "100");
+  assert.deepEqual([ana.lideranca, ana.grupo], ["3", false]);
+  assert.equal(F.estagioInicial({ tipo: "Day off" }, ana), "NEW");
+  assert.deepEqual(F.reservasDaEquipe(ctx, "100"), F.reservasDaEquipe(contexto("6"), "100"), "a equipe da Carla continua igual");
+  // as reservas de quem está no grupo são as das outras pessoas do grupo, de qualquer setor
+  ctx.registros.ferias.push(
+    { id: "900", responsavel: "6", lideranca: "1", tipo: "Férias", inicio: "2027-01-04", fim: "2027-01-15", estagio: "AG_LIDERANCA", criadoEm: "2026-10-06T10:00:00-03:00", regrasLidasEm: "2026-10-06T09:59:00-03:00" },
+    { id: "901", responsavel: "4", lideranca: "1", tipo: "Férias", inicio: "2026-12-28", fim: "2027-01-08", estagio: "AG_LIDERANCA", criadoEm: "2026-10-07T10:00:00-03:00", regrasLidasEm: "2026-10-07T09:59:00-03:00" },
+    { id: "902", responsavel: "100", lideranca: "3", tipo: "Férias", inicio: "2027-02-01", fim: "2027-02-12", estagio: "NEW", criadoEm: "2026-10-07T11:00:00-03:00", regrasLidasEm: "2026-10-07T10:59:00-03:00" });
+  dom.indexar(ctx);
+  const doMarcos = F.reservasDaEquipe(ctx, "4");
+  assert.deepEqual(doMarcos.map((r) => r.inicio), ["2026-12-26", "2027-01-04"], "a Carla (Aprovada) e a Helena, do RH; o próprio pedido e a Ana ficam de fora");
+  assert.deepEqual(F.reservasDaEquipe(contexto("6"), "4").map((r) => r.inicio), ["2026-12-26"], "sem o grupo, só a equipe da Livia");
+  assert.ok(!F.reservasDaEquipe(ctx, "100").some((r) => r.inicio === "2027-01-04"), "o pedido de quem está no grupo não ocupa a equipe da Ana");
+  // quem valida vê o conflito, com quem pediu primeiro
+  const conf = F.conferenciaParaDecidir(ctx, ctx.registros.ferias.find((x) => x.id === "901"));
+  assert.ok(conf.some((x) => !x.ok && /Cruza com Helena Costa .*antes deste: a data fica com essa pessoa/.test(x.texto)), JSON.stringify(conf));
+  assert.ok(conf.some((x) => !x.ok && /Cruza com Carla Mendes/.test(x.texto)));
+  const semConflito = F.conferenciaParaDecidir(ctx, Object.assign({}, ctx.registros.ferias.find((x) => x.id === "900"), { inicio: "2027-03-01", fim: "2027-03-12" }));
+  assert.ok(semConflito.some((x) => x.ok && x.texto === "Sem conflito no grupo de férias"));
+  // as datas de início marcam o que já está reservado no grupo
+  const ciclo = F.cicloDe("2026-12-01");
+  const ops = F.opcoesDeInicio(ctx, ciclo, 7, { pessoa: Object.assign(pessoa(ctx, "4"), { contrato: "Associado", ingresso: "2020-01-06" }), reservas: doMarcos });
+  assert.equal(ops.find((o) => o.inicio === "2027-01-04").bloqueio, "já reservado no seu grupo de férias");
+  // quem valida decide; o RH só acompanha, e o sino dele diz quem valida
+  assert.equal(F.decisorDoPedido(ctx, "1", false, ctx.registros.ferias.find((x) => x.id === "901")), "lideranca");
+  assert.equal(F.decisorDoPedido(ctx, "6", true, ctx.registros.ferias.find((x) => x.id === "901")), "");
+  const doRH = N.notificacoesDe(ctx, "6").find((n) => n.id === "ferias-pedido-901");
+  assert.ok(doRH && !doRH.acao && /^Beatriz Amorim valida até /.test(doRH.texto), JSON.stringify(doRH));
+});
+
 test("api/membro (férias da equipe): as datas da equipe pelo webhook, sem nomes; sem token, 401", async () => {
   const { criarBitrixFalso } = require("./fake-bitrix.js");
   const { provisionar } = require("../src/js/30-provision.js");
@@ -457,10 +505,41 @@ test("api/membro (férias da equipe): as datas da equipe pelo webhook, sem nomes
   await handler({ method: "POST", body: {} }, r1, { env, chamar: bx.chamar });
   assert.equal(r1.statusCode, 401);
   const r2 = res();
-  await handler({ method: "POST", body: { auth: "tk" } }, r2, { env, chamar: bx.chamar, usuarioDoToken: async () => "101", agora: new Date("2026-11-06T12:00:00Z") });
+  await handler({ method: "POST", body: { auth: "tk" } }, r2, { env, chamar: bx.chamar, usuarioDoToken: async () => "101", configDoApp: async () => ({}), agora: new Date("2026-11-06T12:00:00Z") });
   assert.equal(r2.statusCode, 200, r2.corpo);
   // só as férias aprovadas ou em andamento da mesma liderança; sem a semana coletiva, o day off, o devolvido e a outra equipe
   assert.deepEqual(JSON.parse(r2.corpo), { ok: true, reservas: [{ inicio: "2027-01-11", fim: "2027-01-25", situacao: "Aprovada" },
     { inicio: "2027-04-12", fim: "2027-04-23", situacao: "Bloqueado pela liderança", bloqueio: true }] });
   assert.ok(!/Ana|Viagem|100|Fechamento|Carla/.test(r2.corpo), "sem nome, motivo nem ID");
+
+  // o grupo que não tira férias junto (07/12/2026) vem da configuração do app, lida com o token da sessão
+  await f("4", "1", "Férias", "2027-05-03", "2027-05-14", "AG_LIDERANCA");
+  const GRUPO = { feriasGrupo: { pessoas: [{ id: "3" }, { id: "4" }], validador: { id: "1" } }, papeis: { rh: [{ id: "6" }] } };
+  let tokenLido = "";
+  const r3 = res();
+  await handler({ method: "POST", body: { auth: "tk2" } }, r3, { env, chamar: bx.chamar, usuarioDoToken: async () => "3", configDoApp: async (url, tk) => { tokenLido = tk; return GRUPO; }, agora: new Date("2026-11-06T12:00:00Z") });
+  assert.equal(tokenLido, "tk2");
+  assert.deepEqual(JSON.parse(r3.corpo), { ok: true, reservas: [{ inicio: "2027-05-03", fim: "2027-05-14", situacao: "Aguardando a liderança" }] }, "a Carla vê o Marcos (grupo), e não a equipe dela nem o próprio bloqueio");
+  // sem conseguir ler a configuração, valem as equipes
+  const r4 = res();
+  const avisos = [];
+  const warn = console.warn;
+  console.warn = (...x) => avisos.push(x.join(" "));
+  try { await handler({ method: "POST", body: { auth: "tk2" } }, r4, { env, chamar: bx.chamar, usuarioDoToken: async () => "101", configDoApp: async () => { throw new Error("insufficient_scope"); }, agora: new Date("2026-11-06T12:00:00Z") }); }
+  finally { console.warn = warn; }
+  assert.equal(r4.corpo, r2.corpo);
+  assert.ok(avisos.some((x) => /insufficient_scope/.test(x)));
+});
+
+test("configDoApp: lê o gp_config com o token da sessão (o JSON vem em texto), e o erro do Bitrix sobe", async () => {
+  const { configDoApp } = require("../lib/bitrix-servidor.js");
+  const chamadas = [];
+  const resposta = (json) => async (url, op) => { chamadas.push({ url, corpo: String(op.body) }); return { json: async () => json }; };
+  const cfg = await configDoApp("https://portal.exemplo/rest/1/segredo/", "tk", resposta({ result: JSON.stringify({ feriasGrupo: { validador: { id: "1" } } }) }));
+  assert.deepEqual(cfg, { feriasGrupo: { validador: { id: "1" } } });
+  assert.equal(chamadas[0].url, "https://portal.exemplo/rest/app.option.get.json");
+  assert.ok(/auth=tk/.test(chamadas[0].corpo) && /option=gp_config/.test(chamadas[0].corpo) && !/segredo/.test(chamadas[0].corpo), "vai com o token, sem o webhook");
+  assert.deepEqual(await configDoApp("https://portal.exemplo/rest/1/x/", "tk", resposta({ result: "" })), {});
+  assert.deepEqual(await configDoApp("https://portal.exemplo/rest/1/x/", "tk", resposta({ result: { a: 1 } })), { a: 1 });
+  await assert.rejects(configDoApp("https://portal.exemplo/rest/1/x/", "tk", resposta({ error: "expired_token" })), /expired_token/);
 });

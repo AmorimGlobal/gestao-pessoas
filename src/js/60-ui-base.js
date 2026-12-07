@@ -54,7 +54,8 @@
   // O Relatório do trimestre (30/11/2026) saiu em 02/12/2026: o RH passou a usar um formulário do Google.
   const ROTAS_MEMBRO = ["ferias", "perfil", "config"];
   // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
-  const ROTAS_CEO = ["inicio", "painel"];
+  // e, desde 07/12/2026, Ausências Programadas: ela valida os pedidos do grupo que não tira férias junto
+  const ROTAS_CEO = ["inicio", "painel", "ferias"];
   const URL_POLITICAS = "https://amorimglobal.bitrix24.com.br/knowledge/politicasinternas/";
   function visoesDisponiveis(p) {
     const v = [];
@@ -358,13 +359,13 @@
     // Políticas internas: só o link da base de conhecimento do Bitrix, para todo mundo (07/12/2026; a tela
     // com a lista da Configuração, de 27/11/2026, saiu a pedido do usuário)
     const itemPoliticas = '<a href="' + URL_POLITICAS + '" target="_blank" rel="noopener">' + icone("politicas", 17) + "<span>Políticas internas</span></a>";
-    if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral") + itemPoliticas;
-    // Férias e ausências: sem contador, porque o pedido e a decisão ficam no e-mail (04/11/2026)
     // Férias e ausências: o número é o que espera esta pessoa (o RH analisa; a liderança confirma), desde 05/11/2026
     const F = GP.ferias;
     const naFila = F ? (estado.visao === "rh" ? F.paraRH(estado.ctx).filter((p) => String(p.responsavel) !== String(estado.eu.id)).length : 0) +
       F.paraLideranca(estado.ctx, estado.eu.id).filter((p) => String(p.responsavel) !== String(estado.eu.id)).length : 0;
-    const itemFerias = item("ferias", "ferias", "Férias e ausências", naFila, "Pedidos aguardando você");
+    const itemFerias = item("ferias", "ferias", "Ausências Programadas", naFila, "Pedidos aguardando você");
+    // a CEO valida os pedidos do grupo que não tira férias junto (07/12/2026): Ausências Programadas entra no menu dela
+    if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral") + itemFerias + itemPoliticas;
     // Revisão de Progresso (05/11/2026): o número é o que espera esta pessoa (o RH calibra; a liderança envia e faz a devolutiva)
     const RV = GP.revisao, cicloRev = RV ? RV.cicloAberto(estado.ctx) : null;
     let naRevisao = 0;

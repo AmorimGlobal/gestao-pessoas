@@ -241,7 +241,7 @@
         ? '<div class="aviso-atencao" style="margin-bottom:14px">O campo "Acesso no app" ainda não está no Bitrix: um administrador cria em Configuração → "Criar ou completar a estrutura".</div>'
         : c.campo({ nome: "papelApp", rotulo: "Acesso no app", tipo: "escolha", valor: v.papelApp || "",
           opcoes: [{ valor: "", rotulo: "Pela estrutura do Bitrix" }, { valor: "Membro", rotulo: "Membro" }, { valor: "Liderança", rotulo: "Liderança" }],
-          ajuda: "Membro vê Férias, Políticas e Perfil; liderança vê também a equipe e a Revisão de Progresso. Pela estrutura: quem chefia um departamento no Bitrix ou tem equipe é liderança. A equipe de cada liderança continua vindo da estrutura do Bitrix e do campo Liderança direta." })) +
+          ajuda: "Membro vê Ausências Programadas, Políticas e Perfil; liderança vê também a equipe e a Revisão de Progresso. Pela estrutura: quem chefia um departamento no Bitrix ou tem equipe é liderança. A equipe de cada liderança continua vindo da estrutura do Bitrix e do campo Liderança direta." })) +
       c.campo({ nome: "funcao", rotulo: "Departamento e função", valor: v.funcao, placeholder: "Ex.: Imigração · Analista" }) +
       '<div class="linha-campos">' + c.campo({ nome: "ingresso", rotulo: "Data de ingresso", tipo: "data", valor: v.ingresso }) +
       c.campo({ nome: "contrato", rotulo: "Modelo de contrato", tipo: "lista", opcoes: op.contrato, valor: v.contrato }) + "</div>" +

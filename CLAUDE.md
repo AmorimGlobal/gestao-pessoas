@@ -4,7 +4,7 @@ Guia para o Claude Code (e para quem mantiver) o app **Gestão de Pessoas** da A
 
 ## O que é
 
-App local do Bitrix24 (`amorimglobal.bitrix24.com.br`) onde cada liderança executa as rotinas de gestão da equipe: Minha equipe, Agenda, Recrutamento, Onboarding, Feedbacks (feedbacks SCI, 1:1 mensal, O2O trimestral e plano de melhoria) e Offboarding, além do Painel. Desde 04/11/2026 todo funcionário entra: quem não lidera ninguém vê só Férias e ausências e o Perfil (visão "membro"). A aba Desempenho saiu em 29/10/2026 e volta em 2027 (`dom.DESEMPENHO_ATIVO = false`; o código continua no app). A especificação do RH está em `../Gestão de Pessoas · Especificação para TI.docx` (08/10/2026, revisão de arquitetura de 13/10). Telas, campos e textos seguem o glossário da seção 1.4: "membro", "liderança", "encerramento de contrato", "feedback de reconhecimento/desenvolvimento". Nunca "colaborador", "líder", "desligamento", "faltas" ou linguagem impositiva.
+App local do Bitrix24 (`amorimglobal.bitrix24.com.br`) onde cada liderança executa as rotinas de gestão da equipe: Minha equipe, Agenda, Recrutamento, Onboarding, Feedbacks (feedbacks SCI, 1:1 mensal, O2O trimestral e plano de melhoria) e Offboarding, além do Painel. Desde 04/11/2026 todo funcionário entra: quem não lidera ninguém vê só Ausências Programadas (era "Férias e ausências" até 07/12/2026) e o Perfil (visão "membro"). A aba Desempenho saiu em 29/10/2026 e volta em 2027 (`dom.DESEMPENHO_ATIVO = false`; o código continua no app). A especificação do RH está em `../Gestão de Pessoas · Especificação para TI.docx` (08/10/2026, revisão de arquitetura de 13/10). Telas, campos e textos seguem o glossário da seção 1.4: "membro", "liderança", "encerramento de contrato", "feedback de reconhecimento/desenvolvimento". Nunca "colaborador", "líder", "desligamento", "faltas" ou linguagem impositiva.
 
 ## Arquitetura: o servidor só entrega a página
 
@@ -93,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 241 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 243 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -245,6 +245,13 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
     - permissão da tabela só para o RH;
     - o RH com Ler e Editar "Todos" no funil 7.
 - **07/12/2026, "Ajustar saldo" mais fácil de achar (pedido do usuário):** o ajuste do saldo de pausa remunerada (o saldo do RH: dias em aberto e "usar até", 68-ui-saldo.js) já existia em Férias → Saldos. Agora o botão "Ajustar saldo" também fica na ficha do membro e na tela de cada pedido de férias (só a visão RH, e só com os campos no Bitrix), a ficha mostra a linha "Pausa remunerada", e o painel mostra o saldo de hoje, com cada saldo valendo, antes da mudança (`GP.telas.saldo.botaoAjustar` e `resumoDoMembro`).
+- **07/12/2026, "Ausências Programadas" e o grupo que não tira férias junto (pedidos do RH, docs seção 18, itens 7 e 8):**
+  - **Nome do módulo:** "Férias" e "Férias e ausências" viraram "Ausências Programadas" no menu, nos títulos, nos voltar e nos avisos. A tabela do CRM continua "Férias e ausências" (o título é a chave da descoberta), e o tipo continua "Férias". A CEO ganhou o módulo (`ROTAS_CEO`), para validar o grupo.
+  - **Grupo:** `gp_config.feriasGrupo = { pessoas: [{id, nome}], validador: {id, nome} }` (Configuração → "Ausências Programadas: grupo que não tira férias junto"). Nada disso vai para o código: o repositório é público.
+    - Regras em 53-ferias.js: `grupoDe` (null sem pessoas ou sem quem valida), `noGrupo` (quem valida fica fora), `mesmaEquipe` (no grupo, as outras pessoas do grupo; fora dele, a mesma liderança e fora do grupo). `dadosDaPessoa` troca a liderança por quem valida e devolve `grupo`; `estagioInicial` manda o day off do grupo direto para AG_LIDERANCA, sem o e-mail. `reservasDaEquipe` e os conflitos de `conferenciaParaDecidir` usam `mesmaEquipe`; os bloqueios de quem valida valem para o grupo.
+    - Servidor: `configDoApp(webhookUrl, token)` em lib/bitrix-servidor.js lê o `gp_config` por `app.option.get` com o token da sessão (o webhook não lê as opções do aplicativo local). `api/membro.js` passa a configuração a `reservasParaPessoa`; sem ela, valem as equipes.
+    - O sino do RH diz quem valida, sem pedir ação. Testes em test/ferias.test.js.
+  - **Falta:** preencher o grupo e quem valida em Configuração, e a permissão de quem valida na tabela "Férias e ausências".
 - **07/12/2026, correção: salvar a Configuração fazia as gravações perderem os campos:**
   - `salvarConfig` (40-bitrix.js) remontava a estrutura de todos os processos sem reler o `crm.item.fields`. Sem os campos "presentes", o `montarCampos` descartava todos os personalizados, e até recarregar o app cada gravação ficava só com o título, a etapa e o responsável. Apareceu com o "Salvar o envio" da Revisão: o pedido de férias #19 foi gravado sem tipo, datas e liderança.
   - Agora `montarEstrutura` mantém o processo com a mesma configuração (`assinatura`) e devolve os remontados, que relêem os campos (`carregarMetadados(chaves)`). Teste em test/bitrix-cliente.test.js.

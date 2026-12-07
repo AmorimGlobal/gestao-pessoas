@@ -491,7 +491,7 @@
     const membro = E().visao === "membro";
     return c.cabecalho("perfil", "Perfil", "") +
       '<div class="card"><div class="ficha-topo">' + c.avatar(eu, 64) + '<div class="info"><div class="nome-grande">' + esc(eu.nome) + '</div><div class="muted">' + esc(eu.email) + "</div></div></div>" +
-      c.dados([["Papel no app", papeisTxt === "sem papel no app" ? "membro (Férias e ausências)" : papeisTxt]].concat(membro ? [] : [["Departamentos que chefia", deptos.join(", ") || "nenhum"], ["Membros na equipe direta", String(dom.equipeDe(ctx, eu.id).length)]])) + "</div>" +
+      c.dados([["Papel no app", papeisTxt === "sem papel no app" ? "membro (Ausências Programadas)" : papeisTxt]].concat(membro ? [] : [["Departamentos que chefia", deptos.join(", ") || "nenhum"], ["Membros na equipe direta", String(dom.equipeDe(ctx, eu.id).length)]])) + "</div>" +
       // o aniversário fica no perfil do Bitrix; a agenda e o day off de aniversário usam o dia e o mês
       '<div class="card"><h3>Meu aniversário</h3><div>' + (aniv ? "<b>" + calc.fmtData("2000-" + aniv) + "</b> · aparece só o dia e o mês" : '<span class="muted">Não cadastrado no seu perfil do Bitrix.</span>') + "</div>" +
       (E().verComo ? "" : '<button class="btn sec peq" style="margin-top:10px" data-acao="meu-aniversario">' + (aniv ? "Atualizar" : "Cadastrar") + "</button>") + "</div>" +

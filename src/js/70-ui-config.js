@@ -76,6 +76,7 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-acao="semanal-buscar"' + (semTabela ? " disabled" : "") + ">Buscar agora</button></div>" +
       '<div id="semanal-resultado" style="margin-top:14px"></div></div>';
     h += envioRevisaoHtml(cfg);
+    h += grupoFeriasHtml(cfg);
     h += cargosRevisaoHtml(cfg);
     h += checagemHtml();
     h += servidorHtml(cfg);
@@ -132,6 +133,55 @@
     cfg.revisaoEnvio = { formulario, guia, prazo: String(d.envioPrazo || ""), hora: String(d.envioHora || "18:00"),
       mensagem: msg === GP.revisao.MENSAGEM_ENVIO ? "" : msg, atualizadoEm: new Date().toISOString() };
     gravarConfig(cfg, el, formulario ? "Envio salvo: a aba da Revisão aparece para todos." : "Envio desligado: a aba voltou ao normal.");
+  };
+
+  /* ---------------- Ausências Programadas: o grupo que não tira férias junto (07/12/2026) ---------------- */
+  /** Pedido do RH: as pessoas do grupo não ficam de férias ao mesmo tempo (a data fica com quem pediu primeiro), e os
+      pedidos delas (férias e day off) vão direto para quem valida; o RH só acompanha. Os nomes ficam aqui, e não no
+      código, porque o repositório do app é público. */
+  const idDoGrupo = (x) => String((x && typeof x === "object" ? x.id : x) || "");
+  function grupoFeriasHtml(cfg) {
+    const F = GP.ferias;
+    if (!F || !F.grupoDe) return "";
+    const g = cfg.feriasGrupo || {};
+    const pessoas = g.pessoas || [];
+    const validador = idDoGrupo(g.validador);
+    const ativo = F.grupoDe(E().ctx);
+    const usuarios = (E().ctx.usuarios || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((u) => ({ valor: u.id, rotulo: u.nome }));
+    const nome = (u) => u.nome || dom.pessoa(E().ctx, u.id).nome || "ID " + u.id;
+    return '<div class="card"><h3>Ausências Programadas: grupo que não tira férias junto<span class="extra">' +
+      c.tag(ativo ? "ligado · " + plural(ativo.ids.length, "pessoa", "pessoas") : "desligado", ativo ? "verde" : "cinza") + "</span></h3>" +
+      '<p class="muted" style="margin-top:0">Duas pessoas do grupo não ficam de férias ao mesmo tempo: a data fica com quem pediu primeiro (a semana de férias coletivas fica de fora, como nas equipes). Os pedidos delas, de férias e de day off, vão direto para quem valida, e o RH só acompanha. Para quem não está no grupo, nada muda. ' +
+      "Liga com as pessoas e quem valida preenchidos. Quem valida precisa ler e editar a tabela Férias e ausências no CRM.</p>" +
+      '<div class="grupo-form" style="margin-top:0"><div class="rotulo-grupo">Pessoas do grupo</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+      pessoas.map((u) => '<span class="tag azul">' + esc(nome(u)) + ' <a href="#" data-acao="grupo-ferias-remover" data-id="' + esc(u.id) + '" aria-label="Remover">✕</a></span>').join("") +
+      '<button class="btn peq sec" data-acao="grupo-ferias-adicionar">' + icone("mais", 13) + " Adicionar</button></div></div>" +
+      '<div id="form-grupo-ferias">' + c.campo({ nome: "validador", rotulo: "Quem valida os pedidos do grupo", tipo: "lista", opcoes: usuarios, valor: validador, opcional: true,
+        ajuda: "Se essa pessoa também estiver no grupo, os pedidos dela seguem o caminho de sempre." }) +
+      '<button class="btn" data-acao="salvar-validador-ferias">Salvar quem valida</button></div></div>';
+  }
+  function gravarGrupoFerias(mudar, botao, mensagem) {
+    const cfg = JSON.parse(JSON.stringify(E().config || {}));
+    const g = cfg.feriasGrupo || {};
+    cfg.feriasGrupo = mudar({ pessoas: (g.pessoas || []).slice(), validador: g.validador || null });
+    return gravarConfig(cfg, botao, mensagem);
+  }
+  ui.acoes["grupo-ferias-adicionar"] = async function () {
+    const escolhidos = await E().repo.selecionarUsuarios(true);
+    if (!escolhidos || !escolhidos.length) return;
+    gravarGrupoFerias((g) => {
+      escolhidos.forEach((u) => { if (!g.pessoas.some((x) => idDoGrupo(x) === String(u.id))) g.pessoas.push({ id: String(u.id), nome: u.nome }); });
+      return g;
+    }, null, "Grupo atualizado.");
+  };
+  ui.acoes["grupo-ferias-remover"] = function (el) {
+    gravarGrupoFerias((g) => { g.pessoas = g.pessoas.filter((x) => idDoGrupo(x) !== String(el.dataset.id)); return g; }, null, "Grupo atualizado.");
+  };
+  ui.acoes["salvar-validador-ferias"] = function (el) {
+    const d = ui.lerForm(document.getElementById("form-grupo-ferias"));
+    const id = String(d.validador || "");
+    const u = id ? dom.pessoa(E().ctx, id) : null;
+    gravarGrupoFerias((g) => { g.validador = id ? { id, nome: (u && u.nome) || "" } : null; return g; }, el, id ? "Quem valida o grupo: " + ((u && u.nome) || "ID " + id) + "." : "Grupo desligado: sem quem valida, os pedidos seguem o caminho de sempre.");
   };
 
   /* ---------------- Revisão de Progresso: o nome de cada cargo da matriz (05/11/2026) ---------------- */

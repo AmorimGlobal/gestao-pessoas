@@ -148,7 +148,7 @@
     const aprovadas = F.proximas(F.visiveisPara(ctx, id, visao), ctx.hoje).filter((p) => String(p.responsavel) !== id);
     const u = dom.pessoa(ctx, id);
     const nEsperam = paraRH.length + paraMim.length;
-    let h = c.cabecalho("ferias", "Férias e ausências",
+    let h = c.cabecalho("ferias", "Ausências Programadas",
       (nEsperam ? "<span><b>" + nEsperam + "</b> aguardando você</span>" : "") + "<span><b>" + meus.filter(emAndamento).length + "</b> pedido(s) seu(s) em andamento</span>",
       (semEstrutura() ? "" : '<button class="btn" data-acao="pedir-ferias">' + icone("mais", 15) + " Pedir férias ou ausência</button>") +
       (ehRH() && !semEstrutura() ? '<button class="btn sec" data-acao="registrar-ausencia">Registrar ausência</button>' : "") +
@@ -185,7 +185,7 @@
   function telaPedido(id) {
     const ctx = E().ctx, eu = E().eu;
     const p = pedido(id);
-    if (!p) return c.voltar("#/ferias", "Férias e ausências") + '<div class="card">' + c.vazio("Pedido não encontrado ou fora da sua visão.") + "</div>";
+    if (!p) return c.voltar("#/ferias", "Ausências Programadas") + '<div class="card">' + c.vazio("Pedido não encontrado ou fora da sua visão.") + "</div>";
     const s = F.situacao(ctx, p);
     const quem = dom.pessoa(ctx, p.responsavel);
     const meu = String(p.responsavel) === String(eu.id);
@@ -202,7 +202,7 @@
     const membroDoPedido = ctx.idx && ctx.idx.membroPorUsuario ? ctx.idx.membroPorUsuario[String(p.responsavel)] : null;
     if (ehRH() && GP.telas && GP.telas.saldo) acoes += GP.telas.saldo.botaoAjustar(membroDoPedido);
     if (ehRH()) acoes += '<button class="btn link excluir" data-acao="excluir-ausencia" data-id="' + esc(p.id) + '">' + icone("lixeira", 14) + " Excluir</button>";
-    let h = c.voltar("#/ferias", "Férias e ausências") + c.cabecalho("ferias", tipoNaTela(p) + " · " + quem.nome, "<span>" + c.tag(s.texto, s.cor) + "</span><span>" + esc(F.periodo(p)) + "</span>", acoes);
+    let h = c.voltar("#/ferias", "Ausências Programadas") + c.cabecalho("ferias", tipoNaTela(p) + " · " + quem.nome, "<span>" + c.tag(s.texto, s.cor) + "</span><span>" + esc(F.periodo(p)) + "</span>", acoes);
     if (incompleto(p)) h += '<div class="aviso-erro" style="margin-bottom:16px">' + esc(TEXTO_INCOMPLETO) + (ehRH() ? " O RH também pode excluir o pedido." : "") + "</div>";
     // passou (ou passa) pelo RH: o day off, as férias de antes de 25/11 e as de quem não tem liderança direta
     const comRH = p.tipo !== "Férias" || p.estagio === "NEW" || !!p.rhDecisao;
@@ -225,7 +225,7 @@
     const fim = p.tipo === "Day off" ? p.inicio : p.fim || p.inicio;
     const lid = p.lideranca ? dom.pessoa(ctx, p.lideranca).nome : "";
     h += '<div class="card"><h3>' + (doApp ? "Pedido" : "Ausência registrada pelo RH") + "</h3>" + c.dados([["Pessoa", quem.nome], ["Tipo", tipoNaTela(p) + (p.motivoDayOff ? " (" + p.motivoDayOff.toLowerCase() + ")" : "")], ["Período", F.periodo(p)],
-      calc.dataValida(fim) ? ["Volta em", calc.fmtDiaSemana(calc.voltaEm(fim, fer)) + ", " + calc.fmtDataAno(calc.voltaEm(fim, fer))] : null, ["Liderança direta", lid],
+      calc.dataValida(fim) ? ["Volta em", calc.fmtDiaSemana(calc.voltaEm(fim, fer)) + ", " + calc.fmtDataAno(calc.voltaEm(fim, fer))] : null, [F.noGrupo(ctx, p.responsavel) ? "Quem valida (grupo de férias)" : "Liderança direta", lid],
       doApp ? ["Pedido em", calc.fmtDataAno(p.criadoEm)] : ["Registrada por", dom.pessoa(ctx, p.autor || p.criadoPor).nome + (p.criadoEm ? " em " + calc.fmtDataAno(p.criadoEm) : "")],
       doApp && (p.tipo !== "Férias" || p.emailEnviadoEm) ? ["E-mail ao RH", p.emailEnviadoEm ? "enviado em " + calc.fmtDataAno(p.emailEnviadoEm) : "não enviado pelo app"] : null]) +
       '<div class="sci" style="margin-top:14px">' + c.textoRegistro("Cobertura das atividades", p.cobertura) + c.textoRegistro(doApp && p.foraDaPolitica ? "Justificativa" : "Observação", p.justificativa) + "</div></div>";
@@ -279,7 +279,7 @@
     ui.salvar(el, async () => {
       const it = await ui.atualizar("ferias", p.id, dados);
       if (rh) {
-        if (p.lideranca && !fechaNoRH) await GP.app.avisar([p.lideranca], aprovada ? "O RH autorizou o pedido de " + oque + " de " + nome + ". Valide até " + calc.fmtData(F.prazoLideranca(ctx, it)) + " no app Gestão de Pessoas → Férias e ausências." : "O RH devolveu o pedido de " + oque + " de " + nome + ".");
+        if (p.lideranca && !fechaNoRH) await GP.app.avisar([p.lideranca], aprovada ? "O RH autorizou o pedido de " + oque + " de " + nome + ". Valide até " + calc.fmtData(F.prazoLideranca(ctx, it)) + " no app Gestão de Pessoas → Ausências Programadas." : "O RH devolveu o pedido de " + oque + " de " + nome + ".");
         await GP.app.avisar([p.responsavel], aprovada ? (it.estagio === "SUCCESS" ? "Aprovado: o seu pedido de " + oque + " está na agenda da equipe." : "O RH autorizou o seu pedido de " + oque + ". Falta a validação da sua liderança.")
           : "O RH devolveu o seu pedido de " + oque + ": " + comentario + ". A data voltou a ficar livre.");
       } else {
@@ -617,7 +617,8 @@
     const lid = pessoa.lideranca ? dom.pessoa(E().ctx, pessoa.lideranca).nome : "";
     ui.abrirPainel({
       titulo: "Pedir férias ou ausência", largo: true,
-      sub: "Escolha o tipo, leia as regras e marque que leu: o formulário aparece em seguida. " + (lid ? "As férias vão direto para a sua liderança direta (" + esc(lid) + "); o day off passa antes pelo RH." : "Sem liderança direta no Bitrix, o RH decide."),
+      sub: "Escolha o tipo, leia as regras e marque que leu: o formulário aparece em seguida. " + (pessoa.grupo && lid ? "Os seus pedidos (férias e day off) vão direto para " + esc(lid) + " validar, e o RH acompanha. No seu grupo, duas pessoas não ficam de férias ao mesmo tempo: a data fica com quem pediu primeiro."
+        : lid ? "As férias vão direto para a sua liderança direta (" + esc(lid) + "); o day off passa antes pelo RH." : "Sem liderança direta no Bitrix, o RH decide."),
       corpo: '<div id="form-ferias">' + c.campo({ nome: "tipo", rotulo: "O que você quer pedir?", tipo: "escolha", opcoes: F.TIPOS }) +
         '<div id="regras-ferias"></div>' + camposHtml(pessoa) + "</div>",
       rodape: '<button class="btn" data-acao="enviar-pedido-ferias" disabled>Enviar o pedido</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
@@ -645,7 +646,8 @@
       cobertura: p.cobertura.trim(), justificativa: p.justificativa.trim(), foraDaPolitica: conf.fora.join("\n"),
       regrasLidasEm: f.dataset.lidoEm || new Date().toISOString(),
     };
-    const email = p.tipo === "Férias" ? null : F.emailDoPedido(ctx, Object.assign({}, p, { foraDaPolitica: dados.foraDaPolitica }), pessoa, { registrado: true });
+    // o grupo que não tira férias junto (07/12/2026) não passa pelo RH: sem o e-mail do day off
+    const email = p.tipo === "Férias" || pessoa.grupo ? null : F.emailDoPedido(ctx, Object.assign({}, p, { foraDaPolitica: dados.foraDaPolitica }), pessoa, { registrado: true });
     let recusa = null, prazo = "";
     ui.salvar(el, async () => {
       let novo;
@@ -653,9 +655,9 @@
       const oque = oQue(novo);
       if (estagio === "AG_LIDERANCA") {
         prazo = calc.fmtData(F.prazoLideranca(ctx, novo));
-        await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + oque + (conf.fora.length ? ", com pontos fora da política" : "") + ". Valide até " + prazo + " no app Gestão de Pessoas → Férias e ausências.");
+        await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + oque + (conf.fora.length ? ", com pontos fora da política" : "") + ". Valide até " + prazo + " no app Gestão de Pessoas → Ausências Programadas.");
       } else {
-        await GP.app.avisarRH(eu.nome + " pediu " + oque + (conf.fora.length ? ", com pontos fora da política" : "") + ". O RH analisa até " + calc.fmtData(F.prazoRH(ctx, novo)) + " no app Gestão de Pessoas → Férias e ausências.");
+        await GP.app.avisarRH(eu.nome + " pediu " + oque + (conf.fora.length ? ", com pontos fora da política" : "") + ". O RH analisa até " + calc.fmtData(F.prazoRH(ctx, novo)) + " no app Gestão de Pessoas → Ausências Programadas.");
         if (pessoa.lideranca) await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + oque + ". O RH analisa primeiro; depois é a sua vez de confirmar.");
       }
       return novo;
@@ -671,7 +673,7 @@
       if (!novo || !novo.id) return;
       ui.fecharPainel(true);
       if (email) abrirEmail(email, { id: novo.id, registrado: true });
-      else ui.avisar(estagio === "AG_LIDERANCA" ? "Pedido enviado à sua liderança direta, que valida até " + prazo + "." : "Pedido enviado ao RH.");
+      else ui.avisar(estagio === "AG_LIDERANCA" ? (pessoa.grupo ? "Pedido enviado para " + dom.pessoa(ctx, pessoa.lideranca).nome + ", que valida até " : "Pedido enviado à sua liderança direta, que valida até ") + prazo + "." : "Pedido enviado ao RH.");
     });
   };
   /** Férias de PJ e associação: a semana coletiva e os períodos escolhidos viram um item cada (cada um é autorizado
@@ -704,8 +706,8 @@
       const oque = criados.map(oQue).join(" e ");
       if (estagio === "AG_LIDERANCA") {
         prazo = calc.fmtData(F.prazoLideranca(ctx, criados[0]));
-        await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + oque + ". Valide até " + prazo + " no app Gestão de Pessoas → Férias e ausências.");
-      } else await GP.app.avisarRH(eu.nome + " pediu " + oque + ". O RH autoriza até " + calc.fmtData(F.prazoRH(ctx, criados[0])) + " no app Gestão de Pessoas → Férias e ausências.");
+        await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + oque + ". Valide até " + prazo + " no app Gestão de Pessoas → Ausências Programadas.");
+      } else await GP.app.avisarRH(eu.nome + " pediu " + oque + ". O RH autoriza até " + calc.fmtData(F.prazoRH(ctx, criados[0])) + " no app Gestão de Pessoas → Ausências Programadas.");
       return criados;
     }, { fechar: false, rotuloOcupado: "Enviando..." }).then((r) => {
       if (recusa) {
@@ -717,7 +719,7 @@
       if (!r) { const bloco = f.querySelector("#bloco-politica"); if (bloco && document.body.contains(bloco)) bloco.innerHTML = blocoPoliticaHtml(f, pessoa); return; }
       // sem o e-mail ao RH: tudo pelo app (texto do RH de 25/11/2026)
       ui.fecharPainel(true);
-      ui.avisar(estagio === "AG_LIDERANCA" ? "Pedido enviado à sua liderança direta, que valida até " + prazo + "." : "Pedido enviado ao RH (sem liderança direta no Bitrix).");
+      ui.avisar(estagio === "AG_LIDERANCA" ? (pessoa.grupo ? "Pedido enviado para " + dom.pessoa(ctx, pessoa.lideranca).nome + ", que valida até " : "Pedido enviado à sua liderança direta, que valida até ") + prazo + "." : "Pedido enviado ao RH (sem liderança direta no Bitrix).");
     });
   }
   let emailPendente = null;
@@ -861,7 +863,7 @@
   /** O ciclo inteiro por equipe: os números, a linha do tempo e a lista de todas as solicitações de férias */
   function telaAgenda() {
     const ctx = E().ctx, eu = E().eu, visao = E().visao;
-    let h = c.voltar("#/ferias", "Férias e ausências");
+    let h = c.voltar("#/ferias", "Ausências Programadas");
     if (visao === "membro") return h + '<div class="card">' + c.vazio("A Agenda de férias é do RH e das lideranças.") + "</div>";
     const atual = F.cicloDe(ctx.hoje), prox = F.proximoCiclo(atual);
     const f = E().filtros;

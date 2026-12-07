@@ -11,7 +11,7 @@
 //
 // Variáveis de ambiente na Vercel: BITRIX_WEBHOOK_URL (escopos crm, user e department), a mesma das rotinas.
 "use strict";
-const { criarChamadaWebhook, lerCorpo, usuarioDoToken } = require("../lib/bitrix-servidor.js");
+const { criarChamadaWebhook, lerCorpo, usuarioDoToken, configDoApp } = require("../lib/bitrix-servidor.js");
 const { reservasParaPessoa } = require("../lib/ferias-equipe.js");
 const { perfilDoMembro, papelNoAppDoMembro, saldoDoMembro } = require("../lib/perfil-membro.js");
 
@@ -50,7 +50,11 @@ module.exports = async function handler(req, res, injetado) {
       const r = await saldoDoMembro({ chamar, uid, hoje: inj.hoje });
       return responder(res, r.status, r.ok ? { ok: true, existe: r.existe, saldos: r.saldos } : { ok: false, erro: r.erro });
     }
-    const r = await reservasParaPessoa({ chamar, uid, agora: inj.agora });
+    // o grupo que não tira férias junto (07/12/2026) está na configuração do app, que se lê com o token da sessão;
+    // sem ela, valem as equipes (mesma liderança direta)
+    let config = {};
+    try { config = await (inj.configDoApp || configDoApp)(env.BITRIX_WEBHOOK_URL, token); } catch (e) { console.warn("[membro] configuração do app:", String((e && e.message) || e).slice(0, 200)); }
+    const r = await reservasParaPessoa({ chamar, uid, agora: inj.agora, config });
     return responder(res, r.status, r.ok ? { ok: true, reservas: r.reservas } : { ok: false, erro: r.erro });
   } catch (e) {
     console.error("[membro]", String((e && e.message) || e).slice(0, 300));

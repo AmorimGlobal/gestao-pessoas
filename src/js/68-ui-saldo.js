@@ -45,7 +45,7 @@
     return st.meuSaldo;
   }
 
-  /** "Sua pausa remunerada", no topo de Férias e ausências */
+  /** "Sua pausa remunerada", no topo de Ausências Programadas */
   function cardHtml() {
     const p = meuSaldo();
     const hoje = E().ctx.hoje;
@@ -80,7 +80,7 @@
   }
 
   function tela() {
-    if (!ehRH()) return c.vazio("Os saldos de todos ficam com o RH. O seu está em Férias e ausências.");
+    if (!ehRH()) return c.vazio("Os saldos de todos ficam com o RH. O seu está em Ausências Programadas.");
     const hoje = E().ctx.hoje;
     const soPerto = !!(E().filtros && E().filtros.saldoPerto);
     const todas = linhasRH();

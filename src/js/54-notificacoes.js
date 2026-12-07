@@ -54,7 +54,7 @@
       // registrada direto pelo RH (combinada fora do app): avisa a liderança direta e a própria pessoa
       if (!ferias.ehPedido(f)) {
         if (f.estagio !== "SUCCESS" || String(f.autor || f.criadoPor || "") === id || !(meu || souLid)) return;
-        add({ id: "ferias-" + f.id, quando: f.criadoEm, area: "Férias e ausências", rota,
+        add({ id: "ferias-" + f.id, quando: f.criadoEm, area: "Ausências Programadas", rota,
           titulo: meu ? "O RH registrou a sua ausência: " + oque : "O RH registrou a ausência de " + nome(f.responsavel) + ": " + oque,
           texto: "Já aparece na Agenda da equipe." });
         return;
@@ -65,30 +65,31 @@
       const direto = ferias.semRH(f);
       if (!meu && (p.rh || souLid)) {
         const prazoLid = direto ? calc.fmtData(ferias.prazoLideranca(ctx, f)) : "";
-        add({ id: "ferias-pedido-" + f.id, quando: f.criadoEm, area: "Férias e ausências", rota,
+        add({ id: "ferias-pedido-" + f.id, quando: f.criadoEm, area: "Ausências Programadas", rota,
           titulo: quem + " pediu " + oque,
-          texto: direto ? (souLid ? "Valide até " + prazoLid + "." : "A liderança direta valida até " + prazoLid + ".")
+          // o grupo que não tira férias junto (07/12/2026): quem valida é a pessoa da configuração, e o RH só acompanha
+          texto: direto ? (souLid ? "Valide até " + prazoLid + "." : (ferias.noGrupo(ctx, f.responsavel) ? nome(f.lideranca) : "A liderança direta") + " valida até " + prazoLid + ".")
             : p.rh ? "O RH autoriza primeiro, até " + calc.fmtData(ferias.prazoRH(ctx, f)) + "." : "O RH autoriza primeiro; depois é a sua vez de validar.",
           acao: (p.rh && f.estagio === "NEW") || (direto && souLid && f.estagio === "AG_LIDERANCA") });
       }
       if (f.rhEm && f.rhDecisao) {
         const aprovou = f.rhDecisao === "Aprovada";
-        if (souLid && !meu && f.liderancaComentario !== ferias.CONFIRMADO_PELO_RH) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Férias e ausências", rota, acao: f.estagio === "AG_LIDERANCA",
+        if (souLid && !meu && f.liderancaComentario !== ferias.CONFIRMADO_PELO_RH) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Ausências Programadas", rota, acao: f.estagio === "AG_LIDERANCA",
           titulo: aprovou ? "O RH autorizou o pedido de " + quem + ": falta a sua validação" : "O RH devolveu o pedido de " + quem,
           texto: aprovou ? oque + (f.estagio === "AG_LIDERANCA" ? ". Valide até " + calc.fmtData(ferias.prazoLideranca(ctx, f)) + "." : ".") : oque + "." });
-        if (meu) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Férias e ausências", rota,
+        if (meu) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Ausências Programadas", rota,
           titulo: aprovou ? (f.estagio === "SUCCESS" && !f.liderancaEm ? "Aprovado: " + oque : "O RH autorizou o seu pedido de " + oque) : "O RH devolveu o seu pedido de " + oque,
           texto: aprovou ? (f.estagio === "AG_LIDERANCA" ? "Agora a sua liderança valida." : "") : (f.rhComentario || "") });
       }
       if (f.liderancaEm && f.liderancaDecisao && f.liderancaComentario !== ferias.CONFIRMADO_PELO_RH) {
         const confirmou = f.liderancaDecisao === "Aprovada";
-        if (p.rh && !meu) add({ id: "ferias-lid-" + f.id, quando: f.liderancaEm, area: "Férias e ausências", rota,
+        if (p.rh && !meu) add({ id: "ferias-lid-" + f.id, quando: f.liderancaEm, area: "Ausências Programadas", rota,
           titulo: nome(f.lideranca) + (confirmou ? " validou" : " devolveu") + " o pedido de " + quem, texto: confirmou ? oque + ": aprovado, e já está na agenda da equipe." : oque + "." });
-        if (meu) add({ id: "ferias-lid-" + f.id, quando: f.liderancaEm, area: "Férias e ausências", rota,
+        if (meu) add({ id: "ferias-lid-" + f.id, quando: f.liderancaEm, area: "Ausências Programadas", rota,
           titulo: confirmou ? "Aprovado: " + oque : "A sua liderança devolveu o pedido de " + oque,
           texto: confirmou ? (direto ? "A sua liderança validou." : "O RH autorizou e a sua liderança validou.") + " O período está na agenda da equipe." : (f.liderancaComentario || "") });
       }
-      if (f.canceladaEm && !meu && (p.rh || souLid)) add({ id: "ferias-cancelado-" + f.id, quando: f.canceladaEm, area: "Férias e ausências", rota, titulo: quem + " cancelou o pedido de " + oque, texto: "" });
+      if (f.canceladaEm && !meu && (p.rh || souLid)) add({ id: "ferias-cancelado-" + f.id, quando: f.canceladaEm, area: "Ausências Programadas", rota, titulo: quem + " cancelou o pedido de " + oque, texto: "" });
     });
 
     /* Vagas: o RH vê todas; a coordenação, as das lideranças do setor */
