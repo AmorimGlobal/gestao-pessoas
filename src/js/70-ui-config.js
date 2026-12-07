@@ -75,6 +75,7 @@
       (semTabela ? '<p class="muted" style="font-size:12px">Primeiro crie a tabela "Revisões semanais" com o botão "Criar ou completar a estrutura", acima, e dê as permissões da seção 4 do guia (as mesmas dos outros registros da equipe).</p>' : "") +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-acao="semanal-buscar"' + (semTabela ? " disabled" : "") + ">Buscar agora</button></div>" +
       '<div id="semanal-resultado" style="margin-top:14px"></div></div>';
+    h += envioRevisaoHtml(cfg);
     h += cargosRevisaoHtml(cfg);
     h += checagemHtml();
     h += servidorHtml(cfg);
@@ -100,6 +101,37 @@
         ajuda: "Aparecem como caixas de marcar no planejamento da função e na Ficha do onboarding. A liderança ainda pode acrescentar outras." }) + "</div>" +
       '<button class="btn" data-acao="salvar-config">Salvar os cadastros</button></div></div>';
     return h;
+  };
+
+  /* ---------------- Revisão de Progresso: envio dos anexos por formulário (07/12/2026) ---------------- */
+  /** Pedido do RH: a aba da Revisão mostra a todos o formulário do Google, o guia e o prazo. Fica aqui, e não no código,
+      porque o repositório do app é público. Com o link do formulário preenchido, a aba aparece para todos. */
+  function envioRevisaoHtml(cfg) {
+    const R = GP.revisao;
+    if (!R) return "";
+    const e = cfg.revisaoEnvio || {}, ativo = R.envioExterno(E().ctx);
+    return '<div class="card"><h3>Revisão de Progresso: envio dos anexos por formulário<span class="extra">' + c.tag(ativo ? "ligado: a aba aparece para todos" : "desligado", ativo ? "verde" : "cinza") + "</span></h3>" +
+      '<p class="muted" style="margin-top:0">Com o link do formulário preenchido, a aba Revisão de Progresso aparece para todos com o formulário, o guia e o prazo (com o tempo que falta), e o sino avisa todos, menos o RH. O ciclo do app fica só com o RH. Apague o link para voltar ao normal.</p>' +
+      '<div id="form-envio-revisao">' +
+      c.campo({ nome: "envioFormulario", rotulo: "Link do formulário de envio", valor: e.formulario, placeholder: "https://forms.gle/...", ajuda: "O formulário do Google em que as pessoas anexam os arquivos." }) +
+      c.campo({ nome: "envioGuia", rotulo: "Link do guia de preenchimento", valor: e.guia, placeholder: "https://", opcional: true,
+        ajuda: "Suba o PDF no Drive do Bitrix (ou no Google Drive) e cole um link que todos consigam abrir. O guia não fica dentro do app porque o código do app é público." }) +
+      '<div class="linha-campos">' + c.campo({ nome: "envioPrazo", rotulo: "Prazo (dia)", tipo: "data", valor: e.prazo, opcional: true }) +
+      c.campo({ nome: "envioHora", rotulo: "Até que horas (Brasília)", tipo: "hora", valor: e.hora || "18:00" }) + "</div>" +
+      c.campo({ nome: "envioMensagem", rotulo: "Mensagem do RH no quadro", tipo: "textoLongo", linhas: 4, valor: e.mensagem || R.MENSAGEM_ENVIO }) +
+      '<button class="btn" data-acao="salvar-envio-revisao">Salvar o envio</button></div></div>';
+  }
+  ui.acoes["salvar-envio-revisao"] = function (el) {
+    const d = ui.lerForm(document.getElementById("form-envio-revisao"));
+    const link = (x) => String(x || "").trim();
+    const formulario = link(d.envioFormulario), guia = link(d.envioGuia);
+    const ruim = [formulario, guia].filter((x) => x && !/^https?:\/\/\S+$/i.test(x));
+    if (ruim.length) return ui.avisar("Os links precisam começar com https://", "erro");
+    const cfg = JSON.parse(JSON.stringify(E().config || {}));
+    const msg = String(d.envioMensagem || "").trim();
+    cfg.revisaoEnvio = { formulario, guia, prazo: String(d.envioPrazo || ""), hora: String(d.envioHora || "18:00"),
+      mensagem: msg === GP.revisao.MENSAGEM_ENVIO ? "" : msg, atualizadoEm: new Date().toISOString() };
+    gravarConfig(cfg, el, formulario ? "Envio salvo: a aba da Revisão aparece para todos." : "Envio desligado: a aba voltou ao normal.");
   };
 
   /* ---------------- Revisão de Progresso: o nome de cada cargo da matriz (05/11/2026) ---------------- */

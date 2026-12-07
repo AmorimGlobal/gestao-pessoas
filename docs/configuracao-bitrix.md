@@ -771,3 +771,8 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
    - O aviso sai pelo login de quem registra (`im.notify.system.add`, escopo `im` do aplicativo local). Sem usuário do Bitrix no item do Membros, o app registra e avisa que os combinados não foram enviados.
 3. **Início das cobranças, 01/01/2027:** nenhuma obrigação com prazo em 2026 aparece como pendência, atraso, aviso ou dica, nem entra nos indicadores e na situação da equipe. O calendário do 1:1 do mês começa em janeiro de 2027 e o do O2O no 1º trimestre de 2027. A Revisão de Progresso segue as datas dela. Pedidos e aprovações (encerramento, férias, promoção) continuam como estavam.
 4. **Agenda da equipe:** a linha do tempo mostra uma coluna por semana, com os feriados, quantas pessoas estão fora, as ausências com as datas e os aniversários.
+5. **Revisão de Progresso por formulário (pedido do RH para o ciclo de dezembro):**
+   - Em Configuração → "Revisão de Progresso: envio dos anexos por formulário", um administrador preenche o link do formulário do Google, o link do guia de preenchimento, o prazo (dia e hora de Brasília) e, se quiser, troca a mensagem do RH. Salvar liga o envio na hora; apagar o link desliga.
+   - Ligado, a aba Revisão de Progresso aparece para todos. Quem não é do RH vê só um quadro com a mensagem, o prazo com o tempo que falta (azul, âmbar a partir de 3 dias, vermelho nas últimas 24 horas), o botão do formulário e o do guia. O sino avisa todos, menos o RH, até o prazo.
+   - O RH vê o mesmo quadro no alto da aba e continua com o ciclo do app (por exemplo, para encerrar o ciclo de teste).
+   - O guia não fica no app, porque o código é público: suba o PDF no Drive do Bitrix (ou no Google Drive) e cole um link que todos consigam abrir.

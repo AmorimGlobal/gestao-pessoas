@@ -46,8 +46,9 @@
     lideranca: "Liderança", coordenacao: "Coordenação", rh: "RH", ceo: "CEO", membro: "Membro",
   };
   // A Revisão de Progresso fica só com o RH e as lideranças por enquanto (30/11/2026: "apresentaremos" a elas primeiro).
-  // A chave é GP.revisao.paraOMembro (58-revisao.js carrega antes): PARA_MEMBROS ou, desde 02/12/2026, estar no ciclo
-  // de teste aberto. Vale para o menu, a rota e os avisos do sino.
+  // A chave é GP.revisao.paraOMembro (58-revisao.js carrega antes): PARA_MEMBROS, desde 02/12/2026 estar no ciclo
+  // de teste aberto e, desde 07/12/2026, o envio por formulário ligado na Configuração (aí a aba é de todos).
+  // Vale para o menu, a rota e os avisos do sino.
   const revisaoParaMim = () => !!(GP.revisao && estado.ctx && estado.eu && GP.revisao.paraOMembro(estado.ctx, estado.eu.id));
   // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, as Políticas internas e o Perfil.
   // O Relatório do trimestre (30/11/2026) saiu em 02/12/2026: o RH passou a usar um formulário do Google.
@@ -367,7 +368,8 @@
     // Revisão de Progresso (05/11/2026): o número é o que espera esta pessoa (o RH calibra; a liderança envia e faz a devolutiva)
     const RV = GP.revisao, cicloRev = RV ? RV.cicloAberto(estado.ctx) : null;
     let naRevisao = 0;
-    if (cicloRev) {
+    // com o envio por formulário (07/12/2026), o ciclo do app fica com o RH: a liderança não recebe o número
+    if (cicloRev && !(estado.visao !== "rh" && RV.envioExterno && RV.envioExterno(estado.ctx))) {
       // ciclo aberto em silêncio (23/11/2026): a liderança não recebe o número até o RH avisar
       if (!(RV.silencioso && RV.silencioso(cicloRev))) naRevisao = RV.equipeNoCiclo(estado.ctx, estado.eu.id, cicloRev).filter((m) => { const a = RV.avaliacaoDo(estado.ctx, m.id, cicloRev); return !a || a.estagio === "NEW" || a.estagio === "CALIBRADA"; }).length;
       if (estado.visao === "rh") naRevisao += (estado.ctx.registros.revAvaliacoes || []).filter((a) => String(a.cicloId) === String(cicloRev.id) && a.estagio === "ENVIADA").length;

@@ -93,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 237 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 240 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -244,6 +244,12 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
     - "Criar ou completar a estrutura" (cria a tabela e o `NEGOCIO_CONTRATO`);
     - permissão da tabela só para o RH;
     - o RH com Ler e Editar "Todos" no funil 7.
+- **07/12/2026, Revisão de Progresso por formulário externo (docs, seção 18, item 5):**
+  - Pedido do RH: os anexos do ciclo de dezembro vão por um formulário do Google, e a aba mostra a todos o link, o guia de preenchimento e o prazo, com o tempo que falta em destaque.
+  - O link do formulário, o link do guia, o prazo (dia e hora de Brasília) e a mensagem ficam em `gp_config.revisaoEnvio` (Configuração → "Revisão de Progresso: envio dos anexos por formulário"). Nada disso vai para o código: o repositório é público. O guia (PDF do RH) precisa de um link que todos abram (Drive do Bitrix ou Google Drive).
+  - Regras em 58-revisao.js: `envioExterno(ctx)` (null sem link https), `textoPrazo`, `faltaParaOPrazo(limite, agora)` (longe, perto até 3 dias, urgente até 24 h, encerrado) e `avisoDoEnvio`. Testes: test/revisao-envio.test.js.
+  - Com o link preenchido, `paraOMembro` é true para todos: a aba aparece no menu do membro. Quem não é do RH vê só o quadro do envio, em qualquer rota da Revisão (`telaEnvio` em 69-ui-revisao.js); a contagem anda a cada 30 s. O RH vê o mesmo quadro no alto e o resto das telas (o ciclo de teste continua lá).
+  - Sino: quem não é do RH recebe só o aviso do formulário, até o prazo; os avisos do ciclo do app e o número no menu da liderança ficam com o RH.
 - **07/12/2026, ajustes do RH antes de mandar o app às lideranças (docs, seção 18):**
   - **Políticas internas:** o item do menu só abre a base de conhecimento do Bitrix em outra aba (`URL_POLITICAS` em 60-ui-base.js). Saíram a tela, a rota, a lista da Configuração, `59-politicas.js` e `68-ui-politicas.js` (o código está no commit 9cdb59b). A lista gravada em `gp_config.politicas` ficou no portal, sem uso.
   - **Feedback SCI:** todos os campos são obrigatórios, inclusive os combinados.

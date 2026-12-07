@@ -187,6 +187,9 @@
   /* ================================================================ INÍCIO DA REVISÃO */
   ui.rotas.revisao = function (partes) {
     const p = partes[0];
+    // com o envio por formulário ligado, quem não é do RH só tem o quadro do envio (links antigos caem nele)
+    const envio = R.envioExterno(X());
+    if (envio && !ehRH()) return telaEnvio(envio);
     if (p === "ciclo") return telaCiclo();
     if (p === "membro") return telaMembro(partes[1]);
     if (p === "auto") return telaAuto();
@@ -198,8 +201,47 @@
     return telaInicio();
   };
 
+  /* ================================================================ ENVIO POR FORMULÁRIO (07/12/2026)
+     Pedido do RH: a aba aparece para todos com o link do formulário do Google em que as pessoas anexam os arquivos,
+     o guia de preenchimento e o prazo, com o tempo que falta em destaque. O link, o guia e o prazo ficam na
+     Configuração (config.revisaoEnvio). Quem não é do RH vê só isto: o ciclo do app (anexos dentro do app) fica
+     com o RH, que vê este mesmo quadro no alto das telas dele. */
+  function prazoEnvioHtml(envio) {
+    if (!envio.limite) return "";
+    const f = R.faltaParaOPrazo(envio.limite, Date.now());
+    return '<div class="rv-prazo ' + f.nivel + '" data-prazo-limite="' + esc(envio.limite) + '">' +
+      '<div class="rv-prazo-quando"><span class="rv-prazo-rotulo">Prazo</span><b>' + esc(R.textoPrazo(envio)) + "</b></div>" +
+      '<div class="rv-prazo-falta">' + esc(f.encerrado ? "Prazo encerrado" : f.texto) + "</div>" +
+      '<div class="rv-prazo-nota">' + esc(f.encerrado ? "Se ainda precisa enviar, fale com o RH." : "para o prazo vencer") + "</div></div>";
+  }
+  function envioHtml(envio, paraRH) {
+    return '<div class="card rv-envio"><h3>Envio dos anexos da Revisão de Progresso 360º</h3>' +
+      '<p class="rv-envio-msg">' + GP.util.escMultilinha(envio.mensagem) + "</p>" + prazoEnvioHtml(envio) +
+      '<div class="rv-envio-botoes"><a class="btn" href="' + esc(envio.formulario) + '" target="_blank" rel="noopener">' + GP.util.icone("externo", 14) + " Abrir o formulário de envio</a>" +
+      (envio.guia ? '<a class="btn sec" href="' + esc(envio.guia) + '" target="_blank" rel="noopener">' + GP.util.icone("baixar", 14) + " Guia de preenchimento</a>" : "") + "</div>" +
+      '<p class="muted rv-envio-nota">' + (paraRH ? "É isto que as pessoas veem na aba (o ciclo do app fica só com o RH). O link, o guia e o prazo ficam na Configuração" + (eu().admin ? ' (<a href="#/config">abrir</a>)' : ", com um administrador") + "."
+        : "O formulário abre numa nova aba. Entre com a sua conta corporativa individual.") + "</p></div>";
+  }
+  function telaEnvio(envio) {
+    const meta = "<span>" + c.tag("Envio dos anexos", "azul") + "</span>" + (envio.prazo ? "<span>prazo <b>" + calc.fmtData(envio.prazo) + "</b></span>" : "");
+    return c.cabecalho("desempenho", "Revisão de Progresso", meta, "") + avisosDoTopo(null) + envioHtml(envio, false);
+  }
+  /** A contagem do prazo anda sozinha com a tela aberta (a cada 30 s) */
+  function atualizarContagens() {
+    document.querySelectorAll("[data-prazo-limite]").forEach((el) => {
+      const f = R.faltaParaOPrazo(el.getAttribute("data-prazo-limite"), Date.now());
+      if (!f) return;
+      el.className = "rv-prazo " + f.nivel;
+      el.querySelector(".rv-prazo-falta").textContent = f.encerrado ? "Prazo encerrado" : f.texto;
+      el.querySelector(".rv-prazo-nota").textContent = f.encerrado ? "Se ainda precisa enviar, fale com o RH." : "para o prazo vencer";
+    });
+  }
+  if (typeof document !== "undefined" && typeof setInterval === "function") setInterval(atualizarContagens, 30000);
+
   function telaInicio() {
     const ctx = X();
+    const envio = R.envioExterno(ctx);
+    if (envio && !ehRH()) return telaEnvio(envio);
     const ciclo = R.cicloAberto(ctx), ultimo = ciclo || R.ultimoCiclo(ctx);
     if (!ciclo || anexoNoCiclo(ciclo)) return telaInicioSimples(ciclo);
     const rasc = ehRH() ? R.cicloRascunho(ctx) : null;
@@ -211,6 +253,7 @@
     let h = c.cabecalho("desempenho", "Revisão de Progresso", ciclo ? "<span>" + c.tag("Ciclo aberto", "verde") + "</span><span>" + esc(ciclo.ciclo) + "</span>"
       : "<span>" + c.tag("Nenhum ciclo aberto", "cinza") + "</span><span>aberturas em junho e novembro</span>", acoes);
     if (semEstrutura()) return h + avisoSemEstrutura();
+    if (envio) h += envioHtml(envio, true);
     if (ultimo) h += cicloHtml(ultimo);
     else h += '<div class="aviso-info" style="margin-bottom:16px">' + (ehRH() ? "Nenhum ciclo ainda. Prepare a abertura: período, prazos, quem participa e as regras da 360°."
       : "O RH abre os ciclos em junho e novembro." + (E().visao === "membro" ? " A Avaliação 360º aparece aqui quando o ciclo abrir." : " Fora do ciclo, você já pode iniciar rascunhos das avaliações da sua equipe.")) + "</div>";
@@ -238,6 +281,8 @@
     let h = c.cabecalho("desempenho", "Revisão de Progresso", meta, acoes);
     if (semEstrutura()) return h + avisoSemEstrutura();
     h += avisosDoTopo(ciclo);
+    const envio = R.envioExterno(ctx);
+    if (envio) h += envioHtml(envio, rh);
     if (!ciclo) return h + '<div class="card">' + c.vazio(rh ? "Nenhum ciclo aberto. Comece em \"" + (rasc ? "Continuar a abertura do ciclo" : "Preparar a abertura do ciclo") + "\", no alto da tela."
       : "A Revisão de Progresso aparece aqui quando o RH abrir o ciclo.") + "</div>";
     if (ciclo.mensagem && E().visao !== "membro") h += '<div class="aviso-info rv-mensagem"><b>Mensagem do RH:</b> ' + esc(ciclo.mensagem) + "</div>";

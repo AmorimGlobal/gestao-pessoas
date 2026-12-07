@@ -600,6 +600,19 @@ fieldset.rv-previa { border: 0; margin: 0; padding: 0; min-width: 0; }
 .rv-busca { max-width: 320px; margin-bottom: 6px; }
 .rv-fora { font-size: 12px; margin: 12px 0 0; }
 .rv-guia { margin-top: 16px; }
+/* Revisão: envio por formulário (07/12/2026), com o tempo que falta para o prazo em destaque */
+.rv-envio-msg { font-size: 13.5px; line-height: 1.6; margin: 4px 0 16px; }
+.rv-prazo { border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; background: var(--azul-bg); color: var(--info-texto); border-left: 5px solid var(--azul); }
+.rv-prazo.perto { background: var(--ambar-bg); color: var(--ambar); border-left-color: var(--ambar-forte); }
+.rv-prazo.urgente { background: var(--vermelho-bg); color: var(--vermelho); border-left-color: var(--vermelho); }
+.rv-prazo.encerrado { background: var(--cinza-bg); color: var(--muted); border-left-color: var(--suave); }
+.rv-prazo-quando { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.rv-prazo-rotulo { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rv-prazo-falta { font-size: 26px; font-weight: 700; line-height: 1.2; margin-top: 8px; }
+.rv-prazo-nota { font-size: 12.5px; margin-top: 2px; }
+.rv-envio-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.rv-envio-botoes .btn { display: inline-flex; align-items: center; gap: 6px; }
+.rv-envio-nota { font-size: 12px; margin: 10px 0 0; }
 /* Perfil: feedbacks e alinhamento semanal do próprio membro */
 .perfil-feedback { padding: 10px 0; border-bottom: 1px solid var(--borda); }
 .perfil-feedback:last-child { border-bottom: 0; padding-bottom: 0; }

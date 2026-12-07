@@ -172,7 +172,11 @@
     const RV = (typeof window !== "undefined" && window.GP && window.GP.revisao) || (typeof require === "function" ? require("./58-revisao.js") : null);
     // por enquanto, só o RH e as lideranças (30/11/2026): quem é só membro não recebe os avisos da Revisão,
     // a não ser que esteja no ciclo de teste aberto (02/12/2026)
-    if (RV && (p.rh || p.lideranca || p.coordenacao || RV.paraOMembro(ctx, id))) RV.notificacoes(ctx, id).forEach(add);
+    // Envio por formulário (07/12/2026): quem não é do RH recebe só o aviso do formulário e do prazo; os avisos do
+    // ciclo do app (anexos dentro do app) ficam com o RH, para ninguém entregar no lugar errado.
+    const envio = RV && RV.envioExterno ? RV.envioExterno(ctx) : null;
+    if (envio && !p.rh) { const a = RV.avisoDoEnvio(ctx, o.agora || Date.now()); if (a) add(a); }
+    else if (RV && (p.rh || p.lideranca || p.coordenacao || RV.paraOMembro(ctx, id))) RV.notificacoes(ctx, id).forEach(add);
 
     const desde = ms(calc.addDias(ctx.hoje, -JANELA_DIAS));
     const visto = ms(o.visto);

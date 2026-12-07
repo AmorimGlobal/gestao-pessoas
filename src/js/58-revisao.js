@@ -130,11 +130,67 @@
     if (meu && ids.indexOf(String(meu.id)) >= 0) set[String(meu.uid)] = true;
     return set;
   }
-  /** Quem é só membro vê a Revisão (menu, rota e sino)? Só com PARA_MEMBROS ou se está no ciclo de teste aberto. */
+  /** Quem é só membro vê a Revisão (menu, rota e sino)? Com PARA_MEMBROS, com o envio por formulário ligado
+      (07/12/2026) ou se está no ciclo de teste aberto. */
   function paraOMembro(ctx, uid) {
-    if (PARA_MEMBROS) return true;
+    if (PARA_MEMBROS || envioExterno(ctx)) return true;
     const doTeste = usuariosDoTeste(ctx, cicloAberto(ctx));
     return !!(doTeste && doTeste[String(uid)]);
+  }
+
+  /* ================================================================ ENVIO POR FORMULÁRIO EXTERNO (07/12/2026)
+     Pedido do RH para o ciclo de dezembro: os anexos da Revisão vão por um formulário do Google, e a aba mostra a
+     todos o link do formulário, o guia de preenchimento e o prazo, com o tempo que falta em destaque. O link, o guia
+     e o prazo moram na configuração do app (config.revisaoEnvio, só administradores gravam): o repositório é público,
+     então nada disso fica no código. Com o link do formulário preenchido, a aba aparece para todos; vazio, volta ao
+     normal. */
+  const MENSAGEM_ENVIO = "Aqui está o link para o envio dos anexos da nossa Revisão de Progresso 360º, junto com o guia de preenchimento. " +
+    "Acesse o formulário com a sua conta corporativa individual e envie os anexos até o prazo. " +
+    "Contamos com a participação de todos para fortalecer nossa cultura de feedback e desenvolvimento! 💙";
+  const ehLink = (s) => /^https?:\/\/\S+$/i.test(String(s || "").trim());
+  /** O envio configurado, ou null quando não há link de formulário. prazo + hora valem no horário de Brasília. */
+  function envioExterno(ctx) {
+    const e = (ctx && ctx.config && ctx.config.revisaoEnvio) || {};
+    if (!ehLink(e.formulario)) return null;
+    const prazo = calc.dataValida(e.prazo) ? String(e.prazo).slice(0, 10) : "";
+    const hora = /^\d{2}:\d{2}$/.test(String(e.hora || "")) ? e.hora : "18:00";
+    return {
+      formulario: String(e.formulario).trim(), guia: ehLink(e.guia) ? String(e.guia).trim() : "",
+      prazo, hora, limite: prazo ? prazo + "T" + hora + ":00-03:00" : "",
+      mensagem: String(e.mensagem || "").trim() || MENSAGEM_ENVIO, atualizadoEm: e.atualizadoEm || "",
+    };
+  }
+  /** "18h" ou "18h30" */
+  const fmtHora = (hora) => { const [h, m] = String(hora || "18:00").split(":"); return Number(h) + "h" + (m && m !== "00" ? m : ""); };
+  /** "quarta-feira, 09/12, até as 18h" */
+  function textoPrazo(envio) {
+    if (!envio || !envio.prazo) return "";
+    const ds = calc.diaSemana(envio.prazo);
+    return calc.fmtDiaSemana(envio.prazo) + (ds % 6 ? "-feira" : "") + ", " + calc.fmtData(envio.prazo) + ", até as " + fmtHora(envio.hora);
+  }
+  /** Quanto falta até o limite (ISO com fuso), a partir de agora (ms). nivel: longe (mais de 3 dias), perto (até 3 dias),
+      urgente (até 24 horas) ou encerrado. Arredonda para cima: com 30 segundos sobrando, ainda falta 1 minuto. */
+  function faltaParaOPrazo(limite, agora) {
+    const fim = Date.parse(limite || "");
+    if (!fim) return null;
+    const ms = fim - agora;
+    if (ms <= 0) return { encerrado: true, nivel: "encerrado", texto: "Prazo encerrado", ms };
+    const total = Math.ceil(ms / 60000);
+    const d = Math.floor(total / 1440), h = Math.floor((total % 1440) / 60), m = total % 60;
+    const conta = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+    const partes = d ? [conta(d, "dia", "dias")].concat(h ? [conta(h, "hora", "horas")] : [])
+      : h ? [conta(h, "hora", "horas")].concat(m ? [conta(m, "minuto", "minutos")] : []) : [conta(m, "minuto", "minutos")];
+    const primeiro = d || h || m;
+    return { encerrado: false, nivel: ms <= 864e5 ? "urgente" : ms <= 3 * 864e5 ? "perto" : "longe", texto: (primeiro === 1 ? "Falta " : "Faltam ") + partes.join(" e "), ms };
+  }
+  /** O aviso do sino para quem não é do RH: o envio ligado, até o prazo. A data do aviso é a da gravação da configuração. */
+  function avisoDoEnvio(ctx, agora) {
+    const envio = envioExterno(ctx);
+    if (!envio) return null;
+    const falta = envio.limite ? faltaParaOPrazo(envio.limite, agora) : null;
+    if (falta && falta.encerrado) return null;
+    return { id: "rev-envio-" + (envio.atualizadoEm || envio.prazo), quando: envio.atualizadoEm || (ctx.hoje + "T08:00:00-03:00"), area: "Revisão de Progresso", rota: "#/revisao", acao: true,
+      titulo: "Revisão de Progresso 360º: envie os seus anexos", texto: envio.prazo ? "Prazo: " + textoPrazo(envio) + "." : "O link do formulário está na aba Revisão de Progresso." };
   }
   /** O RH só abre com a lista conferida, as matrizes conferidas e, com a 360° liberada, a demonstração do anonimato.
       O ciclo de teste não pede as conferências: é ele que serve para conferir. */
@@ -605,6 +661,7 @@
     NIVEIS_KPI, NIVEIS_COMP, ACORDO, NAO_SEI, AUTO, SOBRE_LIDERANCA, SOBRE_PAR, CICLOS, ETAPAS, MAX_EXTRAS, REGRAS_PADRAO, CODIGOS, PONTOS,
     RETORNOS_AO_MEMBRO, PARA_MEMBROS, LIMITE_ANEXO, EXTENSOES_ANEXO, porAnexo, silencioso, encerramentoDo, conferirAnexos, temAnexo, so360Anexo, anexos360, colegasDaArea,
     rotuloNivel, lerJSON, regrasDo, podeAbrir, cicloAberto, cicloRascunho, ultimoCiclo, ehTeste, usuariosDoTeste, paraOMembro,
+    MENSAGEM_ENVIO, envioExterno, textoPrazo, faltaParaOPrazo, avisoDoEnvio,
     nomeCargo, rotuloCargo, cargoDo, matrizDo, participa, areaDe, areas,
     avaliacaoDo, autoavaliacaoDe, retornoDe, devolutivaLiberada, devolutivaPreparada, donoAntesDaConversa, faltando, situacaoMinimo, ajustes, situacaoDo,
     equipeNoCiclo, participantes, euParticipo, avaliacaoEnviada,
