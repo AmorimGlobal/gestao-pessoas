@@ -73,12 +73,10 @@ src/js/58-revisao.js  Revisão de Progresso: ciclo e regras, quem participa, o q
 src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (com a entrega por anexo, 23/11/2026), abertura do ciclo, revisão de um membro (avaliação, calibração, devolutiva), autoavaliação, 360°, retornos, relatório 360°, matrizes, formulários (só leitura)
 src/js/59-movimentacoes.js  Movimentações (03/12/2026): campos do funil HR | CONTRATOS, juntar os cards por pessoa e ligar ao Membros, linha do tempo, resumo do ano, o registro completo (grupos marcados, % de reajuste, nível seguinte, editar) e o plano dele (item, card, Membros), salário por extenso, CSV  [Node + navegador]
 src/js/69-ui-movimentacoes.js telas das Movimentações, só do RH (#/movimentacoes, #/movimentacoes/pessoas, #/movimentacoes/pessoa/<chave>): lista com filtros (Ativos/Saíram/Todos em c.chips), pessoas e conferência, linha do tempo, "Registrar movimentação" e "Editar", documentos, "Ligar card"
-src/js/59-politicas.js  Políticas internas: a lista da Configuração (lerLista/paraTexto) e como cada link abre (comoAbre)  [Node + navegador]
 src/js/68-ui-saldo.js  saldo de pausa remunerada: "Sua pausa remunerada" em Férias e a tela do RH (#/ferias/saldos) com editar e colar a lista
-src/js/68-ui-politicas.js tela das Políticas internas (#/politicas): a lista por grupo, o documento aberto no app e a política de férias do app
 lib/revisao360.js     a 360° no servidor: confere ciclo, liberação, relação e escala, e grava pelo webhook sem autor
 lib/ferias-equipe.js  as datas de férias reservadas pela equipe de quem pede, sem nomes (a regra "quem pediu primeiro fica com a data")
-lib/perfil-membro.js  os próprios feedbacks SCI e o próprio alinhamento semanal, para o Perfil (api/membro.js, o: "perfil")
+lib/perfil-membro.js  os combinados dos próprios feedbacks SCI (só eles, desde 07/12/2026) e o próprio alinhamento semanal, para o Perfil (api/membro.js, o: "perfil")
 tools/revisao-matriz.js gera 57-revisao-matriz.js do HTML do protótipo
 src/js/60-ui-base.js  estado, rotas (hash), layout, componentes, painel lateral, eventos
 src/js/60-ui-formulario.js formulário a partir da definição (seções, condicionais, grade de níveis) e enviarCard (cria o card, histórico, passa ao RH)
@@ -95,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 240 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 237 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -194,7 +192,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - A 360° tira a CEO e quem está fora do app (Papéis no navegador; `GP_CEO_IDS` e `GP_EXCECOES_IDS` no servidor), e quem está em encerramento. Superior: a liderança efetiva; se o cargo dela tem "supervis", também quem está acima.
   - A demonstração tem um ciclo aberto, com uma avaliação em cada etapa e 14 respostas 360°.
 - **18/11/2026, Perfil e ciclo de teste (pedidos do usuário):**
-  - **Perfil:** cada pessoa vê os próprios feedbacks SCI (com autor, situação, comportamento, impacto, combinados e adendos) e as próprias respostas ao alinhamento semanal pelo WhatsApp, que antes só a liderança via. A função "Membros" do CRM continua sem leitura nessas tabelas: quem lê é `api/membro.js` (`o: "perfil"`), pelo webhook, só o que é da pessoa da sessão. Em "Ver como", o Perfil usa o que o login do RH ou do administrador já leu. 1:1, O2O, plano de melhoria e onboarding continuam fora do Perfil (o onboarding nunca vai para o membro).
+  - **Perfil:** cada pessoa vê os próprios feedbacks SCI (desde 07/12/2026, só os combinados, com data e autor) e as próprias respostas ao alinhamento semanal pelo WhatsApp, que antes só a liderança via. A função "Membros" do CRM continua sem leitura nessas tabelas: quem lê é `api/membro.js` (`o: "perfil"`), pelo webhook, só o que é da pessoa da sessão. Em "Ver como", o Perfil usa o que o login do RH ou do administrador já leu. 1:1, O2O, plano de melhoria e onboarding continuam fora do Perfil (o onboarding nunca vai para o membro).
   - **Cargo editável e devolutiva depois da conversa** (pedidos do usuário no primeiro teste, mesmo dia):
     - O RH troca o cargo na matriz em "Trocar cargo" (cada linha da lista do ciclo, topo da revisão do membro, e o formulário do teste, que agora traz o cargo de todos já preenchido). Grava `cargoMatriz` no Membros. A avaliação guarda o próprio `cargo`, então a enviada continua lida com o cargo antigo; em rascunho, o app avisa.
     - A devolutiva tem dois tempos: "Preparar a devolutiva" grava o item de retornos sem `devolutivaEm`, em NEW, com a liderança como responsável; a avaliação fica em CALIBRADA. "Conversa feita: liberar ao membro" (`liberarDevolutiva`) grava a data da conversa (`devolutivaEm`, que é o que libera: `R.devolutivaLiberada`), DEVOLUTIVA nas duas tabelas, passa o item ao membro, comenta e avisa. Antes disso o membro não vê nada em Seus retornos (nem o retorno do RH sobre os pares) e não recebe aviso; o RH salvando os pares antes da conversa cria o item com a liderança como responsável.
@@ -246,7 +244,18 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
     - "Criar ou completar a estrutura" (cria a tabela e o `NEGOCIO_CONTRATO`);
     - permissão da tabela só para o RH;
     - o RH com Ler e Editar "Todos" no funil 7.
-- **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"):**
+- **07/12/2026, ajustes do RH antes de mandar o app às lideranças (docs, seção 18):**
+  - **Políticas internas:** o item do menu só abre a base de conhecimento do Bitrix em outra aba (`URL_POLITICAS` em 60-ui-base.js). Saíram a tela, a rota, a lista da Configuração, `59-politicas.js` e `68-ui-politicas.js` (o código está no commit 9cdb59b). A lista gravada em `gp_config.politicas` ficou no portal, sem uso.
+  - **Feedback SCI:** todos os campos são obrigatórios, inclusive os combinados.
+    - O registro (tipo, situação, comportamento, impacto, adendos) nunca vai para o membro. Os combinados vão: o botão é "Registrar e enviar combinados", e `enviarCombinados` (63-ui-rotinas.js) manda um aviso do Bitrix ao membro só com eles. Ao editar, o aviso sai de novo se os combinados mudarem. Uma falha no aviso não desfaz o registro: vira a mensagem final.
+    - O Perfil mostra só "Meus combinados". `lib/perfil-membro.js` e a demonstração devolvem só data, autor e combinados, e deixam de fora os feedbacks sem combinados.
+  - **Início das cobranças** (`dom.OBRIGACOES_DESDE = "2027-01-01"`, `dom.obrigacoesDesde`, `dom.cobra`, `dom.atrasou`):
+    - Nada com prazo antes da data vira pendência, atraso (`c.prazo` fica cinza), aviso das 8h, dica ou data do Painel, nem conta nos indicadores.
+    - O 1:1 do mês e o O2O contam a partir do mês e do trimestre que terminam depois da data. O feedback em 90 dias entra na nota quando a primeira janela inteira cabe depois dela (31/03/2027).
+    - Ficam de fora a Revisão de Progresso (datas próprias) e os pedidos e aprovações (encerramento, férias, promoção).
+    - `config.obrigacoesDesde` troca a data ("" desliga). A demonstração (`config.demo`) desliga, porque o hoje dela é 2026. O servidor monta o contexto com `config: {}`, então vale o padrão; os testes de avisos passam `obrigacoesDesde: ""`.
+  - **Agenda da equipe:** a linha do tempo virou uma grade com uma coluna por semana: os feriados com a data (SP ou BA marcados), quantas pessoas estão fora (âmbar a partir de 30%), a faixa azul de cada ausência com as datas e os aniversários. Saiu a frase do fim sobre as ausências.
+- **27/11/2026, Políticas internas (pedido do RH: "o canal de políticas internas dentro do app, como uma categoria"; desfeito em 07/12/2026, veja acima):**
   - **O que é:** a base de conhecimento "Políticas Internas" do Bitrix (site 35, `/knowledge/politicasinternas/`) como item do menu para todas as visões, inclusive membro e CEO (`ROTAS_MEMBRO`, `ROTAS_CEO`). A base exige o login do Bitrix e manda `x-frame-options: SAMEORIGIN`, então não dá para embutir; o conteúdo dela é um bloco HTML com links para PDFs no Google Drive e para o formulário de tickets (`*.bitrix24.site`).
   - **A lista fica em `gp_config.politicas`** (Configuração → Cadastros → Políticas internas, uma linha por item: `Categoria | Título | link`, `# Grupo` abre um grupo), **nunca no código**: o repositório é público e o link do Drive abre para quem tiver o endereço.
   - **Como abre** (`GP.politicas.comoAbre`): Drive e Docs pela pré-visualização (`/preview`) dentro do app, `bitrix24.site` embutido, o resto em outra aba. `#/politicas/app/ferias` mostra a política de férias do próprio app (o PDF da base é restrito no Drive).

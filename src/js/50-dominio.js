@@ -30,6 +30,24 @@
   // Tipos que a liderança registra: abertura e encerramento de plano saíram do formulário (29/10/2026)
   const TIPOS_FEEDBACK_REGISTRO = ["Reconhecimento", "Desenvolvimento"];
 
+  /* Início das cobranças (pedido do RH, 07/12/2026: "zerar todas as obrigatoriedades com datas deste ano, para que as
+     lideranças se sintam menos bombardeadas", e o calendário das rotinas de 1:1 a partir de janeiro de 2027).
+     Uma obrigação com prazo antes desta data não vira pendência nem atraso, não entra nos avisos e não conta nos
+     indicadores; o 1:1 do mês e o O2O contam a partir do mês e do trimestre que começam nela. A Revisão de Progresso
+     tem as próprias datas (58-revisao.js) e não passa por aqui. Pedidos e aprovações (encerramento, férias, promoção)
+     também não: são decisões que alguém espera.
+     config.obrigacoesDesde troca a data ("" desliga). A demonstração desliga, porque o hoje dela é 08/10/2026. */
+  const OBRIGACOES_DESDE = "2027-01-01";
+  function obrigacoesDesde(ctx) {
+    const c = (ctx && ctx.config) || {};
+    if (typeof c.obrigacoesDesde === "string") return c.obrigacoesDesde;
+    return c.demo ? "" : OBRIGACOES_DESDE;
+  }
+  /** O prazo é cobrado? (sem prazo, sim: não é uma obrigação com data) */
+  function cobra(ctx, prazo) { const d = obrigacoesDesde(ctx); return !d || !prazo || String(prazo).slice(0, 10) >= d; }
+  /** Atrasado, só se o prazo é cobrado */
+  function atrasou(ctx, prazo) { return !!prazo && cobra(ctx, prazo) && calc.atrasado(prazo, ctx.hoje); }
+
   /* ================================================================ índices */
   function indexar(ctx) {
     const r = ctx.registros || {};
@@ -297,18 +315,18 @@
     if (!c.realizadoEm) {
       if (!c.data1a1) {
         const p = prazo(ctx, m, calc.dataDoDia(abertura, carencia));
-        const atr = calc.atrasado(p, ctx.hoje);
+        const atr = atrasou(ctx, p);
         return Object.assign(r, { chave: atr ? "sem-agenda" : "agendar", texto: atr ? "O2O sem agendamento" : "O2O a agendar", cor: atr ? "vermelho" : "amarelo", prazo: p, acao: "agendar" });
       }
       if (ctx.hoje <= c.data1a1) return Object.assign(r, { chave: "agendado", texto: "O2O agendado para " + calc.fmtData(c.data1a1), cor: "azul", data: c.data1a1 });
       const p = calc.addDias(c.data1a1, 1);
-      const atr = calc.atrasado(p, ctx.hoje);
+      const atr = atrasou(ctx, p);
       return Object.assign(r, { chave: "registrar-1a1", texto: "Registrar o O2O de " + calc.fmtData(c.data1a1), cor: atr ? "vermelho" : "amarelo", prazo: p, acao: "registrar-1a1" });
     }
     if (!DESEMPENHO_ATIVO) return Object.assign(r, { chave: "realizado", texto: "O2O realizado em " + calc.fmtData(c.realizadoEm), cor: "verde" });
     if (t && ctx.hoje <= t.fim) return Object.assign(r, { chave: "realizado", texto: "O2O realizado em " + calc.fmtData(c.realizadoEm), cor: "azul" });
     const p = prazo(ctx, m, c.prazoEvidencias || (t && calc.prazoEvidencias(t)));
-    const atr = calc.atrasado(p, ctx.hoje);
+    const atr = atrasou(ctx, p);
     return Object.assign(r, { chave: atr ? "evid-atrasadas" : "evidencias", texto: atr ? "Evidências atrasadas" : "Registrar evidências até " + calc.fmtData(p), cor: atr ? "vermelho" : "amarelo", prazo: p, acao: "evidencias" });
   }
 
@@ -334,7 +352,7 @@
         registrado, dataRegistro: ob["al" + n + "Data"], nota, patamar, fora,
         resultado: registrado ? ob["al" + n + "Resultado"] : calc.resultadoFase(nota, patamar, fora),
         leituras: lFase, pendentesLeitura: lFase.filter((l) => !l.leitura).length,
-        atrasado: !registrado && calc.atrasado(a.data, ctx.hoje),
+        atrasado: !registrado && atrasou(ctx, a.data),
       });
     }) : [];
     const prazoFicha = ingresso ? calc.addDias(ingresso, -1) : "";
@@ -342,12 +360,12 @@
     const proximo = alinhamentos.find((a) => !a.registrado) || null;
     return {
       item: ob, membro: m, ingresso, dia, fase, senioridade, alinhamentos, proximo, leituras,
-      prazoFicha, fichaOk: !!ob.fichaEm, fichaAtrasada: !ob.fichaEm && prazoFicha && calc.atrasado(prazoFicha, ctx.hoje),
+      prazoFicha, fichaOk: !!ob.fichaEm, fichaAtrasada: !ob.fichaEm && atrasou(ctx, prazoFicha),
       fichaEnviada: !!ob.fichaEnviadaEm,
       prazoEntregas, entregasOk: !!ob.entregasPlanejadasEm,
-      entregasAtrasadas: !ob.entregasPlanejadasEm && prazoEntregas && calc.atrasado(prazoEntregas, ctx.hoje),
+      entregasAtrasadas: !ob.entregasPlanejadasEm && atrasou(ctx, prazoEntregas),
       revisaoEsperada: calc.REVISAO_ESPERADA[senioridade] || "",
-      atrasado: alinhamentos.some((a) => a.atrasado) || (!ob.fichaEm && prazoFicha && calc.atrasado(prazoFicha, ctx.hoje)),
+      atrasado: alinhamentos.some((a) => a.atrasado) || (!ob.fichaEm && atrasou(ctx, prazoFicha)),
     };
   }
   function onboardingDo(ctx, membroId) {
@@ -389,11 +407,11 @@
     if (p.estagio === "SUCCESS") return Object.assign(r, { texto: "Resultados atingidos", cor: "verde" });
     if (p.estagio === "FAIL") return Object.assign(r, { texto: "Resultados não atingidos", cor: "cinza" });
     if (!checkinFeito) {
-      const atr = calc.atrasado(prazoCheckin, ctx.hoje);
+      const atr = atrasou(ctx, prazoCheckin);
       return Object.assign(r, { texto: atr ? "Check-in atrasado" : "Check-in até " + calc.fmtData(prazoCheckin), cor: atr ? "vermelho" : "azul", prazo: prazoCheckin, acao: "checkin" });
     }
     if (ctx.hoje < termino) return Object.assign(r, { texto: "Dia " + dia + " de 60 · término " + calc.fmtData(termino), cor: "azul", prazo: termino, acao: calc.diffDias(ctx.hoje, termino) <= 5 ? "encerrar" : "" });
-    const atr = calc.atrasado(termino, ctx.hoje);
+    const atr = atrasou(ctx, termino);
     return Object.assign(r, { texto: atr ? "Encerramento atrasado" : "Encerramento pendente", cor: atr ? "vermelho" : "amarelo", prazo: termino, acao: "encerrar" });
   }
   function planoAtivoDo(ctx, membroId) {
@@ -515,7 +533,8 @@
         lista.push(pend(ctx, { id: "fin-" + f.id, tipo: "Recrutamento", titulo: "Avaliar a finalista " + (f.candidato || f.titulo), membro: null, prazo: f.prazo, rota: "#/recrutamento/finalista/" + f.id }));
       });
     }
-    return ordenarPendencias(lista);
+    // o que tem prazo antes do início das cobranças não vira pendência (07/12/2026)
+    return ordenarPendencias(lista.filter((p) => cobra(ctx, p.prazo)));
   }
   function ordenarPendencias(lista) {
     return lista.sort((a, b) => {
@@ -548,8 +567,11 @@
     const o = opcoes || {};
     const tri = ctx.tri, ant = ctx.triAnterior;
     const ativos = membros.filter((m) => m.estagio === "ATIVO");
+    // início das cobranças (07/12/2026): um período só conta se termina depois dele
+    const desde = obrigacoesDesde(ctx);
+    const conta = (fim) => !desde || fim >= desde;
     // 1:1 do trimestre em dia: elegíveis = Ativo e com item do ciclo no trimestre (o RH cria só para quem estava Ativo no 1º dia)
-    const eleg1a1 = ativos.filter((m) => cicloDo(ctx, m.id, tri.chave));
+    const eleg1a1 = conta(tri.fim) ? ativos.filter((m) => cicloDo(ctx, m.id, tri.chave)) : [];
     const com1a1 = eleg1a1.filter((m) => { const c = cicloDo(ctx, m.id, tri.chave); return c.data1a1 || c.realizadoEm; });
     const sem1a1 = eleg1a1.filter((m) => com1a1.indexOf(m) < 0);
     // Evidências registradas: trimestre anterior (o atual ainda não fechou)
@@ -572,6 +594,7 @@
         .concat(s.alinhamentos.map((a) => ({ prazo: a.data, feito: a.dataRegistro })));
       etapas.forEach((e) => {
         if (!e.prazo || ctx.hoje <= e.prazo && !e.feito) return; // ainda não venceu
+        if (!cobra(ctx, e.prazo)) return; // prazo antes do início das cobranças
         obD++;
         if (e.feito && e.feito <= e.prazo) obN++;
       });
@@ -586,8 +609,11 @@
     const comMensal = temMensal(ctx);
     const mesAtual = situacaoMensal(ctx, membros, ctx.hoje);
     const mesAnterior = situacaoMensal(ctx, membros, calc.addDias(calc.mesDe(ctx.hoje).inicio, -1));
-    const somaN = com1a1.length + (DESEMPENHO_ATIVO ? evidOk.length : 0) + comFb.length + obN + (comMensal ? mesAnterior.feitos.length : 0);
-    const somaD = eleg1a1.length + (DESEMPENHO_ATIVO ? itensAnt.length : 0) + ativos.length + obD + (comMensal ? mesAnterior.ativos.length : 0);
+    const contaMesAnterior = comMensal && conta(mesAnterior.mes.fim);
+    // o feedback em 90 dias entra na nota quando a primeira janela inteira cabe depois do início das cobranças
+    const contaFb = !desde || calc.addDias(ctx.hoje, -89) >= desde;
+    const somaN = com1a1.length + (DESEMPENHO_ATIVO ? evidOk.length : 0) + (contaFb ? comFb.length : 0) + obN + (contaMesAnterior ? mesAnterior.feitos.length : 0);
+    const somaD = eleg1a1.length + (DESEMPENHO_ATIVO ? itensAnt.length : 0) + (contaFb ? ativos.length : 0) + obD + (contaMesAnterior ? mesAnterior.ativos.length : 0);
     const rotinas = calc.percentual(somaN, somaD);
     // Equilíbrio e feedbacks do período
     const fbs90 = [], fbsTri = [];
@@ -601,7 +627,7 @@
       um1a1: Object.assign(r1a1, { faltam: sem1a1 }),
       evidencias: Object.assign(rEvid, { faltam: itensAnt.filter((c) => c.estagio !== "SUCCESS").map((c) => ctx.idx.membro[c.membroId]).filter(Boolean) }),
       feedback90: Object.assign(rFb, { faltam: semFb, maisAntigo, meta: 90 }),
-      mensal: Object.assign(mesAtual.pct, { faltam: mesAtual.faltam, mes: mesAtual.mes, prazo: mesAtual.prazo, ativo: comMensal }),
+      mensal: Object.assign(mesAtual.pct, { faltam: mesAtual.faltam, mes: mesAtual.mes, prazo: mesAtual.prazo, ativo: comMensal && conta(mesAtual.mes.fim) }),
       mensalAnterior: Object.assign(mesAnterior.pct, { faltam: mesAnterior.faltam, mes: mesAnterior.mes }),
       onboarding: rOb,
       rotinas, atrasadas: atrasadas.length, pendencias,
@@ -1175,7 +1201,7 @@
   }
 
   return {
-    MOTIVOS_COM_TRAVA, MOTIVOS_ABREVIADOS, MOTIVO_GRAVE, MSG_TRAVA, MSG_JUSTIFICATIVA, ESTAGIO_FASE, DESEMPENHO_ATIVO, TIPOS_FEEDBACK_REGISTRO, ORIGEM_APP,
+    MOTIVOS_COM_TRAVA, MOTIVOS_ABREVIADOS, MOTIVO_GRAVE, MSG_TRAVA, MSG_JUSTIFICATIVA, ESTAGIO_FASE, DESEMPENHO_ATIVO, TIPOS_FEEDBACK_REGISTRO, ORIGEM_APP, OBRIGACOES_DESDE, obrigacoesDesde, cobra, atrasou,
     indexar, pessoa, infoMembro, membrosAtivos, deptosChefiados, descendentes, papeis, papelNoApp, equipeDe, deptoPrincipal, liderancaPelaEstrutura, coordenacaoPelaEstrutura, liderancaNaEstrutura, coordenacaoNaEstrutura, liderancaEfetiva, coordenacaoEfetiva, liderancasDoSetor, membrosVisiveis,
     feriadosDe, feriadosDoMembro, feriadosOficiais, feriadosCadastrados, feriadosDoAno, calendarioFeriados, ausenciasAprovadas, SIGLA_ABRANGENCIA,
     feedbackValido, feedbacksDo, editavel, ultimoFeedback,

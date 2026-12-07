@@ -13,7 +13,7 @@ const { criarBitrixFalso } = require("./fake-bitrix.js");
 function planoDo(hoje, mexer) {
   const d = dadosDemo();
   if (mexer) mexer(d);
-  const ctx = dom.indexar({ hoje, eu: { id: "" }, config: {}, usuarios: d.usuarios, departamentos: d.departamentos, registros: d.registros, feriados: { nacionais: calc.feriadosNacionais(2026) } });
+  const ctx = dom.indexar({ hoje, eu: { id: "" }, config: { obrigacoesDesde: "" }, usuarios: d.usuarios, departamentos: d.departamentos, registros: d.registros, feriados: { nacionais: calc.feriadosNacionais(2026) } });
   return avisos.planejar({ ctx, rhIds: ["6", "1"], naoAvisar: ["1"], link: "https://portal/app/" });
 }
 const de = (plano, tipo) => plano.mensagens.filter((m) => m.tipo === tipo);
@@ -124,7 +124,7 @@ test("rotina: segredo, simulação sem enviar e envio pelo Bitrix", async () => 
 
   const bx = await portalComAna(); // Ficha da Ana: prazo 20/10 (véspera do Dia 1)
   const r1 = resposta();
-  await handler({ headers: { authorization: "Bearer s3gredo" }, url: "/api/avisos?simular=1" }, r1, { env: ENV, chamar: bx.chamar, hoje: "2026-10-21" });
+  await handler({ headers: { authorization: "Bearer s3gredo" }, url: "/api/avisos?simular=1" }, r1, { env: ENV, chamar: bx.chamar, hoje: "2026-10-21", obrigacoesDesde: "" });
   assert.equal(r1.statusCode, 200, JSON.stringify(r1.corpo));
   assert.equal(r1.corpo.simulado, true);
   assert.deepEqual(r1.corpo.porTipo, { venceu: 1 });
@@ -133,7 +133,7 @@ test("rotina: segredo, simulação sem enviar e envio pelo Bitrix", async () => 
   assert.equal(bx.estado.avisos.length, 0, "simulação não envia");
 
   const r2 = resposta();
-  await handler({ headers: { authorization: "Bearer s3gredo" }, url: "/api/avisos" }, r2, { env: ENV, chamar: bx.chamar, hoje: "2026-10-21" });
+  await handler({ headers: { authorization: "Bearer s3gredo" }, url: "/api/avisos" }, r2, { env: ENV, chamar: bx.chamar, hoje: "2026-10-21", obrigacoesDesde: "" });
   assert.equal(r2.statusCode, 200, JSON.stringify(r2.corpo));
   assert.deepEqual(r2.corpo.falhas, []);
   assert.deepEqual(bx.estado.avisos.map((a) => a.USER_ID), [3]);
@@ -144,7 +144,7 @@ test("ninguém recebe aviso sobre os próprios registros, nem quando é do RH ou
   // a Júlia (111) está no RH e a equipe do Marcos tem ele mesmo como coordenação: o aviso de 14 dias iria ao RH
   const d0 = dadosDemo();
   const ctx = dom.indexar({
-    hoje: "2026-10-21", eu: { id: "" }, config: {}, usuarios: d0.usuarios, departamentos: d0.departamentos,
+    hoje: "2026-10-21", eu: { id: "" }, config: { obrigacoesDesde: "" }, usuarios: d0.usuarios, departamentos: d0.departamentos,
     registros: Object.assign(d0.registros, { membros: d0.registros.membros.map((m) => (m.lideranca === "4" ? Object.assign(m, { coordenacao: "4" }) : m)) }),
     feriados: { nacionais: calc.feriadosNacionais(2026) },
   });
@@ -160,7 +160,7 @@ test("aprovação do próprio encerramento nunca vira aviso para a pessoa", () =
   // pedido de encerramento da Carla (que também é membro), com ela mesma como coordenação responsável
   d0.registros.membros.push({ id: "70", titulo: "Carla Mendes", responsavel: "3", estagio: "ATIVO", lideranca: "2", coordenacao: "2" });
   d0.registros.encerramentos.push({ id: "900", membroId: "70", estagio: "AG_COORD", coordenacao: "3", solicitante: "2", movidoEm: "2026-09-20T10:00:00-03:00", criadoEm: "2026-09-20T10:00:00-03:00" });
-  const ctx = dom.indexar({ hoje: "2026-10-13", eu: { id: "" }, config: {}, usuarios: d0.usuarios, departamentos: d0.departamentos, registros: d0.registros, feriados: { nacionais: calc.feriadosNacionais(2026) } });
+  const ctx = dom.indexar({ hoje: "2026-10-13", eu: { id: "" }, config: { obrigacoesDesde: "" }, usuarios: d0.usuarios, departamentos: d0.departamentos, registros: d0.registros, feriados: { nacionais: calc.feriadosNacionais(2026) } });
   const p = avisos.planejar({ ctx, rhIds: ["6"], naoAvisar: ["1"] });
   p.mensagens.filter((m) => m.para === "3").forEach((m) => assert.ok(!/encerramento de Carla/.test(m.texto), m.texto));
 });

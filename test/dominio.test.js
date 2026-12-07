@@ -338,3 +338,41 @@ test("offboarding: card criado pelo formulário do app conta os feedbacks SCI do
   assert.equal(sol["9101"].sci, 0);
   assert.equal(sol["9101"].faltamFeedbacks, true);
 });
+
+test("início das cobranças (pedido do RH, 07/12/2026): nada com prazo em 2026 cobra; o 1:1 do mês e o O2O começam em janeiro de 2027", () => {
+  const d = dadosDemo();
+  const ctxDe = (hoje, config) => dom.indexar({
+    hoje, eu: { id: "3", admin: false }, config, usuarios: d.usuarios, departamentos: d.departamentos, registros: d.registros, vagas: d.vagas,
+    feriados: { nacionais: calc.feriadosNacionais(2026).concat(calc.feriadosNacionais(2027)) },
+  });
+  // a demonstração desliga o corte (o hoje dela é 2026), e ali há atrasos
+  const demo = ctxDe("2026-12-07", d.config);
+  assert.equal(dom.obrigacoesDesde(demo), "");
+  assert.ok(dom.pendenciasDe(demo, dom.equipeDe(demo, "3"), { uid: "3" }).some((p) => p.atrasado));
+  // no portal (sem a marca de demonstração), dezembro de 2026 fica zerado
+  const cfg = Object.assign({}, d.config, { demo: false });
+  const ctx = ctxDe("2026-12-07", cfg);
+  assert.equal(dom.obrigacoesDesde(ctx), "2027-01-01");
+  const equipe = dom.equipeDe(ctx, "3");
+  const pend = dom.pendenciasDe(ctx, equipe, { uid: "3" });
+  assert.ok(pend.every((p) => !p.prazo || p.prazo >= "2027-01-01"), pend.map((p) => p.titulo + " " + p.prazo).join("; "));
+  assert.ok(!pend.some((p) => p.atrasado));
+  const ind = dom.indicadoresEquipe(ctx, equipe, { uid: "3" });
+  assert.equal(ind.atrasadas, 0);
+  assert.equal(ind.situacao.chave, "em-dia");
+  assert.equal(ind.mensal.ativo, false, "o 1:1 de dezembro não é cobrado");
+  assert.equal(ind.um1a1.d, 0, "o O2O do 4º trimestre não conta");
+  assert.ok(!dom.dicas(ctx, equipe, { uid: "3" }).some((x) => /^ficha-|^1a1-aus-/.test(x.id)), "sem dica de prazo de 2026");
+  (ctx.registros.onboarding || []).forEach((ob) => {
+    const s = dom.statusOnboarding(ctx, ob);
+    if (s.prazoFicha && s.prazoFicha < "2027-01-01") assert.ok(!s.fichaAtrasada);
+  });
+  // janeiro de 2027: o 1:1 do mês já vale, e dezembro não entra na nota
+  const jan = ctxDe("2027-01-20", cfg);
+  const eqJan = dom.equipeDe(jan, "3");
+  assert.ok(dom.pendenciasDe(jan, eqJan, { uid: "3" }).some((p) => p.tipo === "1:1" && p.prazo.slice(0, 7) === "2027-01"));
+  const indJan = dom.indicadoresEquipe(jan, eqJan, { uid: "3" });
+  assert.equal(indJan.mensal.ativo, true);
+  // "" desliga pela configuração
+  assert.equal(dom.obrigacoesDesde(ctxDe("2026-12-07", Object.assign({}, cfg, { obrigacoesDesde: "" }))), "");
+});

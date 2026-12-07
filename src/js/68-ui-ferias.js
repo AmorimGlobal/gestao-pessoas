@@ -155,7 +155,7 @@
         (eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura".' : "Avise o TI: falta criar a estrutura no Bitrix.") + "</div>";
     }
     // texto do RH de 07/12/2026
-    h += '<div class="aviso-info" style="margin-bottom:16px">Consulte as políticas de férias e ausências disponíveis na aba <a href="#/politicas">Políticas Internas</a> e, em seguida, registre sua solicitação.' +
+    h += '<div class="aviso-info" style="margin-bottom:16px">Consulte as políticas de férias e ausências disponíveis na aba <a href="https://amorimglobal.bitrix24.com.br/knowledge/politicasinternas/" target="_blank" rel="noopener">Políticas Internas</a> e, em seguida, registre sua solicitação.' +
       (ehRH() ? " O RH também registra direto uma ausência combinada fora do app." : "") + "</div>";
     if (paraRH.length) h += '<div class="card acao"><h3>Aguardando a autorização do RH<span class="extra muted">por ordem de chegada · em até 3 dias úteis</span></h3>' + lista(paraRH, true, "") + "</div>";
     if (paraMim.length) h += '<div class="card acao"><h3>Aguardando a sua validação<span class="extra muted">em até 2 dias úteis</span></h3>' + lista(paraMim, true, "") + "</div>";

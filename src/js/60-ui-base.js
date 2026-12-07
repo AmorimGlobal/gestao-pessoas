@@ -51,9 +51,10 @@
   const revisaoParaMim = () => !!(GP.revisao && estado.ctx && estado.eu && GP.revisao.paraOMembro(estado.ctx, estado.eu.id));
   // Quem não lidera ninguém entra como membro (04/11/2026): Férias e ausências, as Políticas internas e o Perfil.
   // O Relatório do trimestre (30/11/2026) saiu em 02/12/2026: o RH passou a usar um formulário do Google.
-  const ROTAS_MEMBRO = ["ferias", "politicas", "perfil", "config"];
+  const ROTAS_MEMBRO = ["ferias", "perfil", "config"];
   // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
-  const ROTAS_CEO = ["inicio", "painel", "politicas"];
+  const ROTAS_CEO = ["inicio", "painel"];
+  const URL_POLITICAS = "https://amorimglobal.bitrix24.com.br/knowledge/politicasinternas/";
   function visoesDisponiveis(p) {
     const v = [];
     if (p.coordenacao) v.push("coordenacao");
@@ -95,6 +96,8 @@
   c.prazo = function (prazo, hoje) {
     if (!prazo) return '<span class="prazo">sem prazo</span>';
     const atr = calc.diasAtraso(prazo, hoje || estado.ctx.hoje);
+    // prazo antes do início das cobranças (07/12/2026): não é atraso
+    if (atr > 0 && !dom.cobra(estado.ctx, prazo)) return '<span class="prazo">prazo ' + calc.fmtData(prazo) + "</span>";
     if (atr > 0) return '<span class="prazo atrasado">' + (atr === 1 ? "1 dia" : atr + " dias") + " de atraso · prazo " + calc.fmtData(prazo) + "</span>";
     const falta = calc.diffDias(hoje || estado.ctx.hoje, prazo);
     return '<span class="prazo">' + (falta === 0 ? "hoje" : "até " + calc.fmtData(prazo) + " (" + calc.fmtDiaSemana(prazo) + ")") + "</span>";
@@ -351,8 +354,9 @@
     const r = estado.rota.nome;
     const item = (rota, ic, rotulo, contador, dica) => '<a href="#/' + rota + '" class="' + (r === rota ? "ativo" : "") + '">' + icone(ic, 17) + "<span>" + rotulo + "</span>" +
       (contador ? '<span class="contador' + (dica ? " novo" : "") + '" title="' + esc(dica || "Pendências atrasadas") + '">' + contador + "</span>" : "") + "</a>";
-    // Políticas internas (27/11/2026): a base de conhecimento do Bitrix como categoria do app, para todo mundo
-    const itemPoliticas = item("politicas", "politicas", "Políticas internas");
+    // Políticas internas: só o link da base de conhecimento do Bitrix, para todo mundo (07/12/2026; a tela
+    // com a lista da Configuração, de 27/11/2026, saiu a pedido do usuário)
+    const itemPoliticas = '<a href="' + URL_POLITICAS + '" target="_blank" rel="noopener">' + icone("politicas", 17) + "<span>Políticas internas</span></a>";
     if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral") + itemPoliticas;
     // Férias e ausências: sem contador, porque o pedido e a decisão ficam no e-mail (04/11/2026)
     // Férias e ausências: o número é o que espera esta pessoa (o RH analisa; a liderança confirma), desde 05/11/2026

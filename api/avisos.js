@@ -32,7 +32,7 @@ module.exports = async function handler(req, res, injetado) {
   const simular = /[?&]simular=1\b/.test(String(req.url || ""));
   try {
     const hoje = inj.hoje || hojeSaoPaulo();
-    const { ctx, portal } = await montarContexto(inj.chamar || criarChamadaWebhook(env.BITRIX_WEBHOOK_URL), hoje);
+    const { ctx, portal } = await montarContexto(inj.chamar || criarChamadaWebhook(env.BITRIX_WEBHOOK_URL), hoje, { obrigacoesDesde: inj.obrigacoesDesde });
     const plano = avisos.planejar({ ctx, rhIds: idsDe(env.GP_AVISAR_IDS), naoAvisar: foraDoApp(env), link: env.GP_LINK_APP || "" });
     const porTipo = {};
     plano.mensagens.forEach((m) => { porTipo[m.tipo] = (porTipo[m.tipo] || 0) + 1; });

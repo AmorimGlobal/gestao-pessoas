@@ -27,9 +27,6 @@
     const ctx = E().ctx;
     const pessoas = pessoasDaAgenda();
     const ag = dom.agendaEquipe(ctx, pessoas, { inicio: ctx.hoje, semanas: 13, liderancaId: E().visao !== "rh" ? E().eu.id : null });
-    const dias = calc.diffDias(ag.inicio, ag.fim) + 1;
-    const pos = (d) => Math.max(0, Math.min(100, (calc.diffDias(ag.inicio, d) / dias) * 100));
-    const larg = (a, b) => Math.max(0.8, ((calc.diffDias(a < ag.inicio ? ag.inicio : a, b > ag.fim ? ag.fim : b) + 1) / dias) * 100);
     let h = c.cabecalho("agenda", "Agenda da equipe", "<span>próximas 13 semanas · " + calc.fmtData(ag.inicio) + " a " + calc.fmtData(ag.fim) + "</span>");
     // Próximos 14 dias e próximo aniversário
     const prox = ag.aniversarios[0];
@@ -41,25 +38,42 @@
         ? "<div>" + (ag.aviso.comLideranca ? "Você e mais " + plural(ag.pico.pessoas.length - 1, "pessoa", "pessoas") : plural(ag.pico.pessoas.length, "pessoa", "pessoas")) + " fora entre " + calc.fmtData(ag.pico.data) + " e " + calc.fmtData(ag.pico.fim) + ' <span class="muted">(' + esc(ag.aviso.pct.texto) + ")</span>.</div>" +
           (ag.aviso.comLideranca ? '<p class="muted" style="font-size:12px">Uma liderança do mesmo setor pode receber as pendências e os avisos no período (4.2). Registre o substituto com a sua coordenação.</p>' : "")
         : '<div class="muted">Nenhum período com 30% ou mais da equipe fora.</div>') + "</div></div>";
-    // Linha do tempo
+    // Linha do tempo (07/12/2026: o RH achou confusa a anterior, de traços sem nome sobre uma régua). Agora é uma coluna
+    // por semana, e o que acontece nela vem escrito: quem está fora e de quando a quando, os feriados com a data, quantos
+    // estão fora (em âmbar a partir de 30% da equipe, a regra do "Para planejar") e os aniversários.
     const semanas = [];
-    for (let i = 0; i < 13; i++) semanas.push(calc.addDias(ag.inicio, i * 7));
-    const foraNaSemana = semanas.map((s) => {
-      const fimS = calc.addDias(s, 6);
-      return ag.linhas.filter((l) => l.ausencias.some((a) => a.inicio <= fimS && a.fim >= s)).length;
-    });
-    const maxFora = Math.max(1, ...foraNaSemana);
-    const nac = ag.feriadosNacionais;
-    h += '<div class="card" style="margin-top:16px"><h3>Linha do tempo</h3><div class="tempo"><table><thead><tr><th></th>' + semanas.map((s) => '<th colspan="1">' + calc.fmtData(s) + "</th>").join("") + "</tr>" +
-      '<tr class="calor-semana"><td class="muted" style="font-size:10.5px">Equipe fora</td>' + foraNaSemana.map((n) => '<td><div class="c" title="' + n + ' fora" style="background:rgba(65,84,238,' + (n ? 0.15 + 0.7 * (n / maxFora) : 0.04) + ')"></div></td>').join("") + "</tr></thead><tbody>" +
-      ag.linhas.map((l) => '<tr><td class="quem">' + c.pessoa(l.pessoa, l.sigla + (l.pessoa.ehLideranca ? " · liderança" : ""), 26) + "</td>" +
-        '<td colspan="13"><div class="trilho">' +
-        nac.map((f) => '<span class="fer" style="left:' + pos(f.data) + '%" title="Feriado nacional · ' + calc.fmtData(f.data) + '"></span>').join("") +
-        l.feriadosLocais.map((f) => '<span class="fer local" style="left:' + pos(f.data) + '%" title="Feriado ' + esc(l.sigla) + " · " + esc(f.nome) + " · " + calc.fmtData(f.data) + '"></span>').join("") +
-        l.ausencias.map((a) => '<span class="aus" style="left:' + pos(a.inicio < ag.inicio ? ag.inicio : a.inicio) + "%;width:" + larg(a.inicio, a.fim) + '%" title="Fora de ' + calc.fmtData(a.inicio) + " a " + calc.fmtData(a.fim) + " · volta " + calc.fmtData(a.volta) + '"></span>').join("") +
-        (l.aniversario ? '<span class="aniv" style="left:' + pos(l.aniversario) + '%" title="Aniversário · ' + calc.fmtData(l.aniversario) + '">🎂</span>' : "") +
-        '<span class="hoje" style="left:0" title="Hoje"></span></div></td></tr>').join("") + "</tbody></table></div>" +
-      '<div class="legenda"><span><i style="background:var(--azul)"></i>fora</span><span><i style="background:#c7ccd8;width:3px"></i>feriado nacional</span><span><i style="background:#f0b65a;width:3px"></i>feriado local (SP ou BA)</span><span>🎂 aniversário (só dia e mês)</span><span><i style="background:var(--vermelho);width:2px"></i>hoje</span></div></div>';
+    for (let i = 0; i < 13; i++) { const de = calc.addDias(ag.inicio, i * 7); semanas.push({ de, ate: calc.addDias(de, 6) }); }
+    const toca = (s, a, b) => a <= s.ate && b >= s.de;
+    const cidade = (sigla) => (sigla === "BA" ? "Salvador (BA)" : "São Paulo (SP)");
+    const cab = semanas.map((s, i) => {
+      const mes = i === 0 || s.de.slice(5, 7) !== semanas[i - 1].de.slice(5, 7) ? calc.mesDe(s.de).curto : "";
+      return "<th" + (i === 0 ? ' class="agora"' : "") + '><span class="mes">' + esc(mes) + "</span>" + calc.fmtData(s.de) + '<span class="ate">a ' + calc.fmtData(s.ate) + "</span></th>";
+    }).join("");
+    const valem = ag.feriados.filter((f) => f.considera);
+    const linhaFeriados = '<tr class="info"><td class="rotulo">Feriados</td>' + semanas.map((s) => "<td>" + valem.filter((f) => toca(s, f.data, f.data)).map((f) =>
+      '<span class="feriado" title="' + esc((f.nome || "Feriado") + " · " + (f.sigla ? "só para quem segue " + cidade(f.sigla) : "para todos")) + '">' + calc.fmtData(f.data) +
+      (f.sigla ? " <b>" + esc(f.sigla) + "</b>" : "") + "</span>").join("") + "</td>").join("") + "</tr>";
+    const total = ag.linhas.length;
+    const linhaFora = '<tr class="info"><td class="rotulo">Pessoas fora</td>' + semanas.map((s) => {
+      const n = ag.linhas.filter((l) => l.ausencias.some((a) => toca(s, a.inicio, a.fim))).length;
+      return "<td" + (n && total && n / total >= 0.3 ? ' class="alto" title="30% ou mais da equipe fora"' : "") + ">" + (n || '<span class="muted">—</span>') + "</td>";
+    }).join("") + "</tr>";
+    const linhasPessoas = ag.linhas.map((l) => '<tr><td class="quem">' + c.pessoa(l.pessoa, l.sigla + (l.pessoa.ehLideranca ? " · liderança" : ""), 26) + "</td>" + semanas.map((s, i) => {
+      let cel = "";
+      l.ausencias.filter((a) => toca(s, a.inicio, a.fim)).forEach((a) => {
+        // o texto vai na primeira semana da ausência; nas seguintes, só a faixa azul continua
+        const comeca = a.inicio >= s.de || i === 0;
+        cel += '<div class="fora' + (comeca ? " inicio" : "") + (a.fim <= s.ate ? " fim" : "") + '" title="' + esc("Fora de " + calc.fmtData(a.inicio) + " a " + calc.fmtData(a.fim) + " · volta em " + calc.fmtData(a.volta)) + '">' +
+          (comeca ? "<b>" + calc.fmtData(a.inicio) + "</b><small>a " + calc.fmtData(a.fim) + "</small>" : "") + "</div>";
+      });
+      if (l.aniversario && toca(s, l.aniversario, l.aniversario)) cel += '<div class="aniv" title="Aniversário">🎂 ' + calc.fmtData(l.aniversario) + "</div>";
+      return "<td>" + cel + "</td>";
+    }).join("") + "</tr>").join("");
+    h += '<div class="card" style="margin-top:16px"><h3>Linha do tempo<span class="extra muted">uma coluna por semana</span></h3>' +
+      (ag.linhas.some((l) => l.ausencias.length) ? "" : '<p class="muted" style="margin:0 0 10px">Ninguém da equipe tem ausência registrada nestas 13 semanas.</p>') +
+      '<div class="semanas"><table><thead><tr><th></th>' + cab + "</tr></thead><tbody>" + linhaFeriados + linhaFora + linhasPessoas + "</tbody></table></div>" +
+      '<div class="legenda"><span><i style="background:var(--botao)"></i>fora, de quando a quando (passe o mouse para ver a volta)</span><span>🎂 aniversário (só dia e mês)</span>' +
+      "<span><b>SP</b> ou <b>BA</b>: feriado só de quem segue São Paulo ou Salvador</span></div></div>";
     // Listas (celular e leitura em ordem de data). Os feriados vêm do calendário do RH (ou da lista oficial, no ano sem
     // cadastro), inclusive os que a empresa não considera, que aparecem como dia útil.
     const para = (f) => (!f.sigla ? "todos" : "quem segue " + (f.sigla === "BA" ? "Salvador (BA)" : "São Paulo (SP)"));
@@ -72,7 +86,6 @@
       (ag.feriados.length ? '<div class="lista">' + ag.feriados.map((f) => '<div class="item' + (f.considera ? "" : " nao-vale") + '"><span class="num" style="width:44px;font-weight:700;color:var(--navy)">' + calc.fmtData(f.data) + '</span><div class="principal-item"><div>' + esc(f.nome || "Feriado") + '</div><div class="d">' +
         (f.considera ? "vale para " + esc(para(f)) : "não vale na Amorim: dia útil") + "</div></div></div>").join("") + "</div>" : c.vazio("Nenhum feriado no período.")) +
       '<p class="muted" style="font-size:12px">' + (doRH ? "Calendário de feriados cadastrado pelo RH." : "Lista oficial (feriados nacionais e os locais de SP e Salvador). O RH cadastra o calendário da empresa em Editar feriados.") + "</p></div></div>";
-    h += '<p class="muted" style="font-size:12px">As ausências são as férias, os day offs e as pausas contratuais que o RH registra em Férias e ausências, depois da aprovação por e-mail.</p>';
     return h;
   };
 

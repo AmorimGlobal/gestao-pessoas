@@ -56,7 +56,7 @@
     const membros = ui.membrosDaVisao();
     const ind = dom.indicadoresEquipe(ctx, membros, { uid: E().eu.id });
     const comMensal = dom.temMensal(ctx);
-    const numeros = (comMensal ? "<span>1:1 de " + esc(ind.mensal.mes.curto) + ": <b>" + esc(ind.mensal.texto) + "</b></span>" : "") +
+    const numeros = (comMensal && ind.mensal.ativo ? "<span>1:1 de " + esc(ind.mensal.mes.curto) + ": <b>" + esc(ind.mensal.texto) + "</b></span>" : "") +
       "<span>O2O do " + ctx.tri.curto + ": <b>" + esc(ind.um1a1.texto) + "</b></span><span>feedback em 90 dias: <b>" + esc(ind.feedback90.texto) + "</b></span>";
     let h = c.cabecalho("rotinas", "Feedbacks", numeros,
       '<button class="btn" data-acao="novo-feedback">' + icone("mais", 15) + " Registrar feedback</button>" +
@@ -100,9 +100,12 @@
       const m = dom.infoMembro(ctx, m0);
       return { m, r: dom.mensalNoMes(ctx, m.id, s.mes.chave), ult: dom.mensaisDo(ctx, m.id)[0] };
     }).sort((a, b) => (!!a.r - !!b.r) || a.m.nome.localeCompare(b.m.nome, "pt-BR"));
-    const lembrete = s.faltam.length && restam >= 0 && restam <= 7
+    // o calendário do 1:1 do mês começa com as cobranças (pedido do RH, 07/12/2026): antes disso, registra quem quiser
+    const vale = dom.cobra(ctx, s.prazo);
+    const lembrete = !vale ? '<div class="aviso-info" style="margin-bottom:10px">O 1:1 do mês passa a valer em ' + esc(calc.mesDe(dom.obrigacoesDesde(ctx)).rotulo) + ". O de " + esc(s.mes.curto) + " não é cobrado: se fizer, registre normalmente.</div>"
+      : s.faltam.length && restam >= 0 && restam <= 7
       ? '<div class="aviso-atencao" style="margin-bottom:10px">' + (restam === 0 ? "Hoje é o último dia útil do mês" : "Faltam " + plural(restam, "dia", "dias") + " para fechar " + esc(s.mes.curto)) + " e " + plural(s.faltam.length, "membro ainda está", "membros ainda estão") + " sem o 1:1.</div>" : "";
-    return '<div class="card' + (lembrete ? " acao" : "") + '"><h3>1:1 de ' + esc(s.mes.rotulo) + '<span class="extra muted">' + s.feitos.length + " de " + s.ativos.length + " · até " + calc.fmtData(s.prazo) + "</span></h3>" + lembrete +
+    return '<div class="card' + (lembrete && vale ? " acao" : "") + '"><h3>1:1 de ' + esc(s.mes.rotulo) + '<span class="extra muted">' + s.feitos.length + " de " + s.ativos.length + (vale ? " · até " + calc.fmtData(s.prazo) : "") + "</span></h3>" + lembrete +
       (linhas.length ? '<div class="lista">' + linhas.map((l) => '<div class="item clicavel" data-rota="' + (l.r ? "#/rotinas/mensal/" + esc(l.r.id) : "#/membro/" + esc(l.m.id) + "/mensal") + '">' + c.avatar(l.m, 32) +
         '<div class="principal-item"><div class="t">' + esc(l.m.nome) + '</div><div class="d">' + (l.r ? "registrado em " + calc.fmtData(l.r.data) + " por " + esc(dom.pessoa(ctx, l.r.autor || l.r.criadoPor).nome) : l.ult ? "último em " + calc.fmtDataAno(l.ult.data) : "nenhum 1:1 registrado") + "</div></div>" +
         '<div class="lado">' + (l.r ? c.tag("Feito", "verde") : '<button class="btn peq" data-acao="novo-mensal" data-membro="' + esc(l.m.id) + '">Registrar</button>') + "</div></div>").join("") + "</div>"
@@ -251,22 +254,27 @@
       c.campo({ nome: "situacao", rotulo: "Situação", tipo: "textoLongo", valor: v.situacao, ajuda: "Quando e onde aconteceu. Só os fatos.", linhas: 2 }) +
       c.campo({ nome: "comportamento", rotulo: "Comportamento", tipo: "textoLongo", valor: v.comportamento, ajuda: "O que a pessoa fez ou disse, de um jeito que outra pessoa também observaria." }) +
       c.campo({ nome: "impacto", rotulo: "Impacto", tipo: "textoLongo", valor: v.impacto, ajuda: "O efeito no resultado, na equipe ou no cliente." }) +
-      c.campo({ nome: "combinados", rotulo: "Combinados", tipo: "textoLongo", valor: v.combinados, opcional: true, linhas: 2 }) +
+      c.campo({ nome: "combinados", rotulo: "Combinados", tipo: "textoLongo", valor: v.combinados, linhas: 2, ajuda: "O que vocês combinaram a partir desta conversa." }) +
+      // pedido do RH (07/12/2026): tudo é obrigatório, e só os combinados vão para o membro
+      '<div class="aviso-atencao" style="margin:-4px 0 14px">' + (f
+        ? "O membro vê os combinados no Perfil. Se você mudar os combinados, os novos são enviados diretamente a ele quando você clicar em \"" + BOTAO_EDITAR + "\". Situação, comportamento e impacto não vão para o membro."
+        : "Situação, comportamento e impacto ficam só no registro e não vão para o membro. Os combinados, sim: são enviados diretamente ao membro no momento em que você clicar em \"" + BOTAO_ENVIAR + "\".") + "</div>" +
       (rh && !f ? '<div class="grupo-form"><div class="rotulo-grupo">Só o RH</div>' + c.campo({ nome: "retroativo", rotulo: "Registro retroativo", tipo: "simNao", textoCheck: "Feedback dado antes do app (exige a evidência original)" }) +
         c.campo({ nome: "evidencia", rotulo: "Evidência original", tipo: "arquivo", multiplo: true, opcional: true, ajuda: "E-mail, ata ou documento. Sem anexo, o retroativo não conta para a trava do encerramento." }) + "</div>" : "") +
       '<div id="revisao-sci"></div></div>';
   }
+  const BOTAO_ENVIAR = "Registrar e enviar combinados", BOTAO_EDITAR = "Salvar";
   function abrirFormFeedback(membroId, tipo) {
     ui.abrirPainel({
       titulo: "Registrar feedback", sub: "Situação, Comportamento e Impacto. Editável por 48 horas depois de registrado.",
       corpo: formFeedback(null, membroId, tipo), largo: true,
-      rodape: '<button class="btn" data-acao="salvar-feedback">Registrar feedback</button><button class="btn sec" data-acao="revisar-feedback">Revisar o texto</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
+      rodape: '<button class="btn" data-acao="salvar-feedback">' + BOTAO_ENVIAR + '</button><button class="btn sec" data-acao="revisar-feedback">Revisar o texto</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
     });
   }
   ui.acoes["novo-feedback"] = function (el) { abrirFormFeedback(el.dataset.membro || "", el.dataset.tipo || ""); };
   ui.acoes["editar-feedback"] = function (el) {
     const f = E().ctx.idx.porId.feedbacks[el.dataset.id];
-    ui.abrirPainel({ titulo: "Editar feedback SCI", corpo: formFeedback(f), largo: true, rodape: '<button class="btn" data-acao="salvar-feedback" data-id="' + esc(f.id) + '">Salvar</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>' });
+    ui.abrirPainel({ titulo: "Editar feedback SCI", corpo: formFeedback(f), largo: true, rodape: '<button class="btn" data-acao="salvar-feedback" data-id="' + esc(f.id) + '">' + BOTAO_EDITAR + '</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>' });
   };
   ui.acoes["revisar-feedback"] = function () {
     const d = ui.lerForm(document.getElementById("form-feedback"));
@@ -295,7 +303,7 @@
   }
   ui.acoes["salvar-feedback"] = function (el) {
     const form = document.getElementById("form-feedback");
-    if (!ui.validar(form, ["membroId", "data", "tipo", "situacao", "comportamento", "impacto"])) return;
+    if (!ui.validar(form, ["membroId", "data", "tipo", "situacao", "comportamento", "impacto", "combinados"])) return;
     const d = ui.lerForm(form);
     const ctx = E().ctx;
     if (d.data > ctx.hoje) { ui.erroNoPainel("A data em que aconteceu não pode ser futura."); return; }
@@ -308,17 +316,34 @@
     if (id) {
       const f = ctx.idx.porId.feedbacks[id];
       if (!dom.editavel(f.criadoEm, ui.agoraISO())) { ui.erroNoPainel("O prazo de 48 horas terminou. Use um adendo."); return; }
-      ui.salvar(el, () => ui.atualizar("feedbacks", id, dados), { mensagem: "Feedback atualizado." });
+      const mudou = String(f.combinados || "").trim() !== dados.combinados;
+      const op = { mensagem: "Feedback atualizado." + (mudou ? " Os combinados novos foram enviados a " + primeiroNome(m.nome) + "." : "") };
+      ui.salvar(el, async () => {
+        await ui.atualizar("feedbacks", id, dados);
+        if (mudou) await enviarCombinados(m, dados, true, op, "Feedback atualizado");
+      }, op);
       return;
     }
+    const op = { mensagem: "Feedback registrado e combinados enviados a " + primeiroNome(m.nome) + ". O registro fica editável por 48 horas." };
     ui.salvar(el, async () => {
       const novo = await ui.criar("feedbacks", Object.assign(dados, {
         titulo: "Feedback de " + d.tipo.toLowerCase() + " · " + m.nome, membroId: m.id, responsavel: m.responsavel,
         autor: E().eu.id, estagio: "NEW", retroativo: !!d.retroativo, evidencia: d.evidencia && d.evidencia.length ? await arquivosParaBitrix(d.evidencia) : undefined,
       }));
+      await enviarCombinados(m, dados, false, op, "Feedback registrado");
       return novo;
-    }, { mensagem: "Feedback registrado. Fica editável por 48 horas." });
+    }, op);
   };
+  /** Os combinados vão para o membro como aviso do Bitrix (pedido do RH, 07/12/2026): só os combinados, nunca
+      situação, comportamento ou impacto. Uma falha no aviso não desfaz o registro: vira a mensagem final. */
+  async function enviarCombinados(m, dados, atualizados, op, feito) {
+    const nome = primeiroNome(m.nome);
+    if (!m.responsavel) { op.mensagem = feito + ", mas " + nome + " não tem usuário no Bitrix: os combinados não foram enviados."; return; }
+    const texto = (atualizados ? "Os combinados do seu feedback de " : "Combinados do seu feedback de ") + calc.fmtDataAno(dados.data) + ", com " + E().eu.nome +
+      (atualizados ? ", foram atualizados" : "") + ":\n" + dados.combinados + "\n\nVocê também encontra os combinados no app, em Perfil.";
+    try { await E().repo.notificar([m.responsavel], texto); }
+    catch (e) { op.mensagem = feito + ", mas o aviso a " + nome + " não saiu (" + E().repo.mensagemErro(e) + "). Mande os combinados a ele por outro meio."; }
+  }
 
   /* ---------------- adendo (4.1): serve para qualquer registro travado ---------------- */
   ui.acoes["adendo"] = function (el) {
