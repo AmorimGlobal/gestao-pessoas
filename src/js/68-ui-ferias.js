@@ -154,9 +154,9 @@
       h += '<div class="aviso-atencao" style="margin-bottom:16px"><b>A tabela "Férias e ausências" ainda não existe no CRM do Bitrix.</b> ' +
         (eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura".' : "Avise o TI: falta criar a estrutura no Bitrix.") + "</div>";
     }
-    // texto do RH de 25/11/2026: as férias vão direto para a liderança direta; o day off passa antes pelo RH
-    h += '<div class="aviso-info" style="margin-bottom:16px">Você pede aqui, depois de ler as regras. O app confere o pedido com a política e com a agenda da equipe, e a sua liderança direta valida as férias em até 2 dias úteis (o day off passa antes pelo RH). ' +
-      "Validado, o período entra na Agenda da equipe. Cada passo chega como aviso no Bitrix." + (ehRH() ? " O RH também registra direto uma ausência combinada fora do app." : "") + "</div>";
+    // texto do RH de 07/12/2026
+    h += '<div class="aviso-info" style="margin-bottom:16px">Consulte as políticas de férias e ausências disponíveis na aba <a href="#/politicas">Políticas Internas</a> e, em seguida, registre sua solicitação.' +
+      (ehRH() ? " O RH também registra direto uma ausência combinada fora do app." : "") + "</div>";
     if (paraRH.length) h += '<div class="card acao"><h3>Aguardando a autorização do RH<span class="extra muted">por ordem de chegada · em até 3 dias úteis</span></h3>' + lista(paraRH, true, "") + "</div>";
     if (paraMim.length) h += '<div class="card acao"><h3>Aguardando a sua validação<span class="extra muted">em até 2 dias úteis</span></h3>' + lista(paraMim, true, "") + "</div>";
     // os períodos bloqueados: a liderança com equipe direta bloqueia; o RH vê todos

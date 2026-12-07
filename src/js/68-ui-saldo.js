@@ -58,9 +58,9 @@
         cr.restantes + " de " + diasTxt(cr.dias) + '</div><div class="d">' + esc(origemDe(cr)) + " · usar até " + fmt(cr.ate) +
         (cr.usados ? " · " + cr.usados + " já agendados ou usados" : "") + '</div></div><div class="lado">' + tagDoPrazo(cr, hoje) + "</div></div>").join("") + "</div>"
         : '<p class="muted" style="margin:0">Nenhum saldo de pausa remunerada valendo hoje.</p>') +
-        (r.proximoAno ? '<p class="muted" style="margin:10px 0 0;font-size:12.5px">Seu próximo ano de contrato fecha em <b>' + fmt(r.proximoAno.de) +
-          "</b>: a partir daí, mais " + diasTxt(r.proximoAno.dias) + ", para usar até " + fmt(r.proximoAno.ate) + ".</p>" : "") +
-        '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Os dias que não forem usados até o prazo expiram. Você recebe um lembrete no Bitrix quando faltarem 6 e 3 meses.</p>';
+        // texto do RH de 07/12/2026 (a frase da expiração e dos lembretes saiu; os lembretes de 6 e 3 meses continuam)
+        (r.proximoAno ? '<p class="muted" style="margin:10px 0 0;font-size:12.5px">Seu próximo período de contrato será completado em <b>' + fmt(r.proximoAno.de) +
+          "</b>. A partir dessa data, você terá mais " + diasTxt(r.proximoAno.dias) + " disponíveis, que poderão ser utilizados até <b>" + fmt(r.proximoAno.ate) + "</b>.</p>" : "");
     }
     return '<div class="card"><h3>Sua pausa remunerada' + extra + "</h3>" + corpo + "</div>";
   }
