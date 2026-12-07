@@ -244,6 +244,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
     - "Criar ou completar a estrutura" (cria a tabela e o `NEGOCIO_CONTRATO`);
     - permissão da tabela só para o RH;
     - o RH com Ler e Editar "Todos" no funil 7.
+- **07/12/2026, "Ajustar saldo" mais fácil de achar (pedido do usuário):** o ajuste do saldo de pausa remunerada (o saldo do RH: dias em aberto e "usar até", 68-ui-saldo.js) já existia em Férias → Saldos. Agora o botão "Ajustar saldo" também fica na ficha do membro e na tela de cada pedido de férias (só a visão RH, e só com os campos no Bitrix), a ficha mostra a linha "Pausa remunerada", e o painel mostra o saldo de hoje, com cada saldo valendo, antes da mudança (`GP.telas.saldo.botaoAjustar` e `resumoDoMembro`).
 - **07/12/2026, correção: salvar a Configuração fazia as gravações perderem os campos:**
   - `salvarConfig` (40-bitrix.js) remontava a estrutura de todos os processos sem reler o `crm.item.fields`. Sem os campos "presentes", o `montarCampos` descartava todos os personalizados, e até recarregar o app cada gravação ficava só com o título, a etapa e o responsável. Apareceu com o "Salvar o envio" da Revisão: o pedido de férias #19 foi gravado sem tipo, datas e liderança.
   - Agora `montarEstrutura` mantém o processo com a mesma configuração (`assinatura`) e devolve os remontados, que relêem os campos (`carregarMetadados(chaves)`). Teste em test/bitrix-cliente.test.js.

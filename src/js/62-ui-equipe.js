@@ -110,6 +110,8 @@
       (cic && !cic.data1a1 && m.estagio === "ATIVO" ? '<button class="btn sec" data-acao="agendar-1a1" data-id="' + esc(cic.id) + '">' + icone("calendario", 15) + " Agendar O2O</button>" : "") +
       '<a class="btn sec" href="#/membro/' + esc(m.id) + '/dossie">Dossiê em PDF</a>' +
       (rhOuAdmin ? '<button class="btn sec" data-acao="editar-membro" data-id="' + esc(m.id) + '">Editar cadastro</button>' : "") +
+      // o saldo de pausa remunerada, ajustado pelo RH direto da ficha (07/12/2026)
+      (GP.telas && GP.telas.saldo ? GP.telas.saldo.botaoAjustar(m) : "") +
       // a linha do tempo de entradas, saídas, promoções e salário (03/12/2026): só a visão RH
       (E().visao === "rh" ? '<a class="btn sec" href="#/movimentacoes/pessoa/m' + esc(m.id) + '">Movimentações</a>' : "") +
       (rhOuAdmin && m.estagio !== "FAIL" ? '<button class="btn link excluir" data-acao="tirar-do-app" data-id="' + esc(m.id) + '">' + icone("lixeira", 14) + " Tirar do app</button>" : "");
@@ -121,6 +123,7 @@
       c.dados([["Liderança direta", lid.nome], ["Coordenação responsável", coord.nome], ["Modelo de contrato", m.contrato], ["Nível", m.nivel],
         ["Senioridade", m.senioridade], ["Cidade de referência", m.cidade], ["E-mail", m.email],
         GP.revisao && m.cargoMatriz ? ["Cargo na Revisão de Progresso", GP.revisao.rotuloCargo(E().config, GP.revisao.cargoDo(m))] : null,
+        GP.telas && GP.telas.saldo && GP.telas.saldo.resumoDoMembro(m.id) ? ["Pausa remunerada", GP.telas.saldo.resumoDoMembro(m.id)] : null,
         rhOuAdmin ? ["Acesso no app", m.papelApp ? m.papelApp + " (definido pelo RH)" : (dom.papeis(E().ctx, m.responsavel).lideranca ? "Liderança" : "Membro") + " (pela estrutura do Bitrix)"] : null]) + "</div>";
     const abas = [
       { chave: "resumo", rotulo: "Histórico", rota: "#/membro/" + m.id },

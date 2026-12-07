@@ -198,6 +198,9 @@
     if (meu && doApp && emAndamento(p) && !p.emailEnviadoEm && p.tipo !== "Férias") acoes += '<button class="btn sec" data-acao="email-do-pedido" data-id="' + esc(p.id) + '">' + icone("email", 14) + " E-mail ao RH</button>";
     if (meu && emAndamento(p)) acoes += '<button class="btn link" data-acao="cancelar-ferias" data-id="' + esc(p.id) + '">Cancelar o pedido</button>';
     if (ehRH() && !doApp) acoes += '<button class="btn sec" data-acao="registrar-ausencia" data-id="' + esc(p.id) + '">Editar</button>';
+    // o RH ajusta o saldo de pausa remunerada da pessoa direto do pedido (07/12/2026)
+    const membroDoPedido = ctx.idx && ctx.idx.membroPorUsuario ? ctx.idx.membroPorUsuario[String(p.responsavel)] : null;
+    if (ehRH() && GP.telas && GP.telas.saldo) acoes += GP.telas.saldo.botaoAjustar(membroDoPedido);
     if (ehRH()) acoes += '<button class="btn link excluir" data-acao="excluir-ausencia" data-id="' + esc(p.id) + '">' + icone("lixeira", 14) + " Excluir</button>";
     let h = c.voltar("#/ferias", "Férias e ausências") + c.cabecalho("ferias", tipoNaTela(p) + " · " + quem.nome, "<span>" + c.tag(s.texto, s.cor) + "</span><span>" + esc(F.periodo(p)) + "</span>", acoes);
     if (incompleto(p)) h += '<div class="aviso-erro" style="margin-bottom:16px">' + esc(TEXTO_INCOMPLETO) + (ehRH() ? " O RH também pode excluir o pedido." : "") + "</div>";
