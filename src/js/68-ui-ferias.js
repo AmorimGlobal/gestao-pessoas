@@ -35,7 +35,11 @@
   const recentes = (lista) => lista.slice().sort((a, b) => (String(a.criadoEm) < String(b.criadoEm) ? 1 : -1));
   const emAndamento = (p) => p.estagio === "NEW" || p.estagio === "AG_LIDERANCA";
   const oQue = (p) => F.nomeDoPedido(p) + " (" + F.periodoCurto(p) + ")";
-  const tipoNaTela = (p) => (F.ehColetiva(p) ? "Semana de férias coletivas" : p.tipo);
+  const tipoNaTela = (p) => (F.ehColetiva(p) ? "Semana de férias coletivas" : p.tipo || (p.bloqueio ? "Período bloqueado" : "Pedido sem tipo"));
+  /** Pedido gravado sem as datas (07/12/2026: depois de salvar a Configuração, o app gravava só o título e a etapa).
+      As telas não quebram com ele, e quem pediu é orientado a cancelar e pedir de novo. */
+  const incompleto = (p) => !p.bloqueio && !calc.dataValida(p.inicio);
+  const TEXTO_INCOMPLETO = "Gravado sem o tipo ou as datas, por uma falha do app. Cancele e faça o pedido de novo.";
 
   /* ================================================================ TELA */
   function linha(p, comPessoa) {
@@ -45,7 +49,7 @@
     const agora = p.estagio === "SUCCESS" && p.inicio <= ctx.hoje && (p.fim || p.inicio) >= ctx.hoje;
     return '<div class="item clicavel" data-rota="#/ferias/' + esc(p.id) + '">' + (comPessoa ? c.avatar(quem, 30) : "") +
       '<div class="principal-item"><div class="t">' + (comPessoa ? esc(quem.nome) + " · " : "") + esc(tipoNaTela(p)) + (p.motivoDayOff ? " (" + esc(p.motivoDayOff.toLowerCase()) + ")" : "") + "</div>" +
-      '<div class="d">' + esc(F.periodo(p)) + "</div>" + (p.foraDaPolitica && emAndamento(p) ? '<div class="d" style="color:var(--ambar)">Com pontos fora da política</div>' : "") + "</div>" +
+      '<div class="d">' + esc(F.periodo(p)) + "</div>" + (incompleto(p) ? '<div class="d" style="color:var(--vermelho)">' + esc(TEXTO_INCOMPLETO) + "</div>" : "") + (p.foraDaPolitica && emAndamento(p) ? '<div class="d" style="color:var(--ambar)">Com pontos fora da política</div>' : "") + "</div>" +
       '<div class="lado">' + (agora ? c.tag("fora agora", "ambar") : c.tag(s.texto, s.cor)) +
       (s.prazo && emAndamento(p) ? '<span class="prazo">' + (s.cor === "vermelho" ? "prazo vencido em " : "resposta até ") + calc.fmtData(s.prazo) + "</span>" : "") + "</div></div>";
   }
@@ -196,6 +200,7 @@
     if (ehRH() && !doApp) acoes += '<button class="btn sec" data-acao="registrar-ausencia" data-id="' + esc(p.id) + '">Editar</button>';
     if (ehRH()) acoes += '<button class="btn link excluir" data-acao="excluir-ausencia" data-id="' + esc(p.id) + '">' + icone("lixeira", 14) + " Excluir</button>";
     let h = c.voltar("#/ferias", "Férias e ausências") + c.cabecalho("ferias", tipoNaTela(p) + " · " + quem.nome, "<span>" + c.tag(s.texto, s.cor) + "</span><span>" + esc(F.periodo(p)) + "</span>", acoes);
+    if (incompleto(p)) h += '<div class="aviso-erro" style="margin-bottom:16px">' + esc(TEXTO_INCOMPLETO) + (ehRH() ? " O RH também pode excluir o pedido." : "") + "</div>";
     // passou (ou passa) pelo RH: o day off, as férias de antes de 25/11 e as de quem não tem liderança direta
     const comRH = p.tipo !== "Férias" || p.estagio === "NEW" || !!p.rhDecisao;
     if (doApp) {
@@ -217,7 +222,7 @@
     const fim = p.tipo === "Day off" ? p.inicio : p.fim || p.inicio;
     const lid = p.lideranca ? dom.pessoa(ctx, p.lideranca).nome : "";
     h += '<div class="card"><h3>' + (doApp ? "Pedido" : "Ausência registrada pelo RH") + "</h3>" + c.dados([["Pessoa", quem.nome], ["Tipo", tipoNaTela(p) + (p.motivoDayOff ? " (" + p.motivoDayOff.toLowerCase() + ")" : "")], ["Período", F.periodo(p)],
-      ["Volta em", calc.fmtDiaSemana(calc.voltaEm(fim, fer)) + ", " + calc.fmtDataAno(calc.voltaEm(fim, fer))], ["Liderança direta", lid],
+      calc.dataValida(fim) ? ["Volta em", calc.fmtDiaSemana(calc.voltaEm(fim, fer)) + ", " + calc.fmtDataAno(calc.voltaEm(fim, fer))] : null, ["Liderança direta", lid],
       doApp ? ["Pedido em", calc.fmtDataAno(p.criadoEm)] : ["Registrada por", dom.pessoa(ctx, p.autor || p.criadoPor).nome + (p.criadoEm ? " em " + calc.fmtDataAno(p.criadoEm) : "")],
       doApp && (p.tipo !== "Férias" || p.emailEnviadoEm) ? ["E-mail ao RH", p.emailEnviadoEm ? "enviado em " + calc.fmtDataAno(p.emailEnviadoEm) : "não enviado pelo app"] : null]) +
       '<div class="sci" style="margin-top:14px">' + c.textoRegistro("Cobertura das atividades", p.cobertura) + c.textoRegistro(doApp && p.foraDaPolitica ? "Justificativa" : "Observação", p.justificativa) + "</div></div>";

@@ -75,6 +75,28 @@ test("navegador: descobre os processos, grava e lê um item com lista, pessoa, d
   assert.ok(repo.estrutura().ciclo.campos.data1a1.indexOf("ufCrm_") === 0, repo.estrutura().ciclo.campos.data1a1);
 });
 
+test("navegador: salvar a Configuração não faz as gravações seguintes perderem os campos (07/12/2026)", async () => {
+  const bx = criarBitrixFalso({ tiposIniciais: [] });
+  await provisionar({ chamar: bx.chamar });
+  const GP = carregarApp(bx.chamar);
+  const repo = GP.bitrix.criarRepositorio();
+  const { config } = await repo.lerConfig();
+  const lidas = () => bx.estado.chamadas.filter((c) => c.metodo === "crm.item.fields").length;
+  const antes = lidas();
+  // o "Salvar o envio" da Revisão: a mesma estrutura, mais uma chave
+  await repo.salvarConfig(Object.assign({}, config, { revisaoEnvio: { formulario: "https://forms.exemplo/x" } }));
+  assert.equal(lidas(), antes, "sem processo mudado, não relê nada");
+  const m = await repo.criar("membros", { titulo: "Ana Souza", responsavel: "100", estagio: "ATIVO", cidade: "Salvador (BA)", ingresso: "2026-01-12" });
+  assert.deepEqual([m.cidade, m.ingresso], ["Salvador (BA)", "2026-01-12"], "os campos personalizados foram gravados");
+  // um processo com a configuração mudada é remontado e relê os campos dele
+  const outra = JSON.parse(JSON.stringify(config));
+  outra.processos.membros.atualizadoEm = "2026-12-07";
+  await repo.salvarConfig(outra);
+  assert.equal(lidas(), antes + 1);
+  const m2 = await repo.criar("membros", { titulo: "Bruno Lima", responsavel: "101", estagio: "ATIVO", cidade: "São Paulo (SP)" });
+  assert.equal(m2.cidade, "São Paulo (SP)");
+});
+
 test("navegador: o formulário cria o card de negócio com as listas pelo texto, os anexos e a origem", async () => {
   const bx = criarBitrixFalso({ camposNegocio: [
     { fieldName: "UF_CRM_OFF_MEMBRO", type: "string" },

@@ -165,23 +165,34 @@
     let config = null;
     let mapaNegocio = null; // campos do negócio (crm.item.fields, entityTypeId 2), lidos uma vez
 
+    /** Monta a estrutura de cada processo da configuração. Devolve as chaves montadas de novo, que precisam reler os
+        campos (carregarMetadados). Processo com a mesma configuração fica como estava, com os campos já lidos: em
+        07/12/2026, salvar a Configuração remontava tudo sem os campos, e até recarregar o app cada gravação perdia
+        todos os campos personalizados (um pedido de férias foi gravado só com o título e a etapa). */
     function montarEstrutura(cfg) {
+      const novas = [];
       schema.PROCESSOS.forEach(function (p) {
         const c = cfg.processos && cfg.processos[p.chave];
-        if (c) estrutura[p.chave] = reg.estruturaDoProcesso(p, c);
+        if (!c) return;
+        const assinatura = JSON.stringify(c);
+        if (estrutura[p.chave] && estrutura[p.chave].assinatura === assinatura) return;
+        estrutura[p.chave] = Object.assign(reg.estruturaDoProcesso(p, c), { assinatura });
+        novas.push(p.chave);
       });
+      return novas;
     }
 
     /** Sem configuração gravada: acha os processos pelo título (depois do CLI tools/provisionar.js) */
     function descobrirEstrutura() { return reg.descobrirEstrutura(bxTudo); }
 
     /** Lê os campos de cada processo: IDs das listas e quais campos existem de fato */
-    async function carregarMetadados() {
+    async function carregarMetadados(chaves) {
+      const lista = chaves || Object.keys(estrutura);
       const cmds = {};
-      Object.keys(estrutura).forEach(function (k) { cmds[k] = ["crm.item.fields", { entityTypeId: estrutura[k].eti }]; });
+      lista.forEach(function (k) { cmds[k] = ["crm.item.fields", { entityTypeId: estrutura[k].eti }]; });
       const r = await bxLote(cmds);
       const ausentes = [];
-      Object.keys(estrutura).forEach(function (k) {
+      lista.forEach(function (k) {
         const flds = (r[k] && r[k].ok && r[k].dados && r[k].dados.fields) || {};
         reg.aplicarMetadados(estrutura[k], flds).forEach(function (ch) { ausentes.push(k + "." + ch); });
       });
@@ -257,7 +268,12 @@
       },
       salvarConfig: function (cfg) {
         return new Promise(function (ok) {
-          BX24.appOption.set(CHAVE_CONFIG, JSON.stringify(cfg), function () { config = cfg; montarEstrutura(cfg); ok(); });
+          BX24.appOption.set(CHAVE_CONFIG, JSON.stringify(cfg), function () {
+            config = cfg;
+            const novas = montarEstrutura(cfg);
+            if (!novas.length) { ok(); return; }
+            carregarMetadados(novas).then(function () { ok(); }, function (e) { console.warn("Releitura dos campos depois de salvar:", e); ok(); });
+          });
         });
       },
       estrutura: function () { return estrutura; },

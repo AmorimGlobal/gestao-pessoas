@@ -93,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 240 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 241 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -244,6 +244,10 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
     - "Criar ou completar a estrutura" (cria a tabela e o `NEGOCIO_CONTRATO`);
     - permissão da tabela só para o RH;
     - o RH com Ler e Editar "Todos" no funil 7.
+- **07/12/2026, correção: salvar a Configuração fazia as gravações perderem os campos:**
+  - `salvarConfig` (40-bitrix.js) remontava a estrutura de todos os processos sem reler o `crm.item.fields`. Sem os campos "presentes", o `montarCampos` descartava todos os personalizados, e até recarregar o app cada gravação ficava só com o título, a etapa e o responsável. Apareceu com o "Salvar o envio" da Revisão: o pedido de férias #19 foi gravado sem tipo, datas e liderança.
+  - Agora `montarEstrutura` mantém o processo com a mesma configuração (`assinatura`) e devolve os remontados, que relêem os campos (`carregarMetadados(chaves)`). Teste em test/bitrix-cliente.test.js.
+  - A tela do pedido (#/ferias/<id>) quebrava com "Invalid time value" num pedido sem datas (`calc.voltaEm("")`). Agora ela e a lista mostram "Gravado sem o tipo ou as datas... Cancele e faça o pedido de novo" (`incompleto` em 68-ui-ferias.js).
 - **07/12/2026, Revisão de Progresso por formulário externo (docs, seção 18, item 5):**
   - Pedido do RH: os anexos do ciclo de dezembro vão por um formulário do Google, e a aba mostra a todos o link, o guia de preenchimento e o prazo, com o tempo que falta em destaque.
   - O link do formulário, o link do guia, o prazo (dia e hora de Brasília) e a mensagem ficam em `gp_config.revisaoEnvio` (Configuração → "Revisão de Progresso: envio dos anexos por formulário"). Nada disso vai para o código: o repositório é público. O guia (PDF do RH) precisa de um link que todos abram (Drive do Bitrix ou Google Drive).
