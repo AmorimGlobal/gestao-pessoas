@@ -129,7 +129,7 @@ Configure em CRM → Configurações → Permissões. Para cada um dos 11 proces
 | Liderança | Do departamento | Do departamento | Em "Encerramentos de contrato", só leitura a partir de "Enviada ao RH" (permissão por estágio) |
 | Coordenação | Departamento e subdepartamentos | Departamento e subdepartamentos | — |
 | RH | Todos | Todos | Administra estágios |
-| Membros e demais usuários | Nenhum | Nenhum | O membro não lê os registros no CRM. Desde 18/11/2026 o Perfil do app mostra a ele os próprios feedbacks SCI (desde 07/12/2026, só os combinados) e o próprio alinhamento semanal, lidos pelo servidor (`api/membro.js`); a permissão continua "Nenhum" |
+| Membros e demais usuários | Nenhum | Nenhum | O membro não lê os registros no CRM. Desde 18/11/2026 o Perfil do app mostra a ele os próprios feedbacks SCI e o próprio alinhamento semanal, lidos pelo servidor (`api/membro.js`); a permissão continua "Nenhum" |
 
 **Férias e ausências e Feriados (04/11/2026).** Desde essa data todo funcionário entra no app: quem não lidera ninguém vê só "Férias e ausências" e o Perfil. Só o RH grava nessas duas tabelas do CRM: registra as ausências aprovadas por e-mail e cadastra os feriados (seção 11). Os outros só leem:
 
@@ -767,7 +767,7 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
 1. **Políticas internas:** o item do menu abre a base de conhecimento do Bitrix (`/knowledge/politicasinternas/`) em outra aba, para todas as visões. A tela do app e a lista da Configuração saíram.
 2. **Feedback SCI:**
    - Todos os campos são obrigatórios, inclusive os combinados.
-   - O registro do feedback não vai para o membro. Os combinados vão: ao clicar em "Registrar e enviar combinados", o membro recebe um aviso do Bitrix com eles, e eles ficam no Perfil dele ("Meus combinados"). Se a liderança mudar os combinados nas 48 horas de edição, o membro recebe os novos.
+   - Os combinados vão para o membro: ao clicar em "Registrar e enviar combinados", ele recebe um aviso do Bitrix com eles. Se a liderança mudar os combinados nas 48 horas de edição, o membro recebe os novos. O feedback inteiro continua no Perfil dele ("Meus feedbacks"), como desde 18/11/2026.
    - O aviso sai pelo login de quem registra (`im.notify.system.add`, escopo `im` do aplicativo local). Sem usuário do Bitrix no item do Membros, o app registra e avisa que os combinados não foram enviados.
 3. **Início das cobranças, 01/01/2027:** nenhuma obrigação com prazo em 2026 aparece como pendência, atraso, aviso ou dica, nem entra nos indicadores e na situação da equipe. O calendário do 1:1 do mês começa em janeiro de 2027 e o do O2O no 1º trimestre de 2027. A Revisão de Progresso segue as datas dela. Pedidos e aprovações (encerramento, férias, promoção) continuam como estavam.
 4. **Agenda da equipe:** a linha do tempo mostra uma coluna por semana, com os feriados, quantas pessoas estão fora, as ausências com as datas e os aniversários.

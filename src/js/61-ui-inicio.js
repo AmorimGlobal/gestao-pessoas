@@ -452,20 +452,19 @@
   }
   function meusRegistrosHtml(p) {
     const ctx = E().ctx, S = GP.semanal;
-    if (p.carregando) return '<div class="card"><h3>Meus combinados</h3><p class="muted" style="margin:0">Carregando…</p></div>';
-    if (p.erro) return '<div class="card"><h3>Meus combinados e alinhamento semanal</h3><div class="aviso-atencao">Não deu para carregar: ' + esc(p.erro) + "</div>" +
+    if (p.carregando) return '<div class="card"><h3>Meus feedbacks</h3><p class="muted" style="margin:0">Carregando…</p></div>';
+    if (p.erro) return '<div class="card"><h3>Meus feedbacks e alinhamento semanal</h3><div class="aviso-atencao">Não deu para carregar: ' + esc(p.erro) + "</div>" +
       '<button class="btn sec peq" style="margin-top:10px" data-acao="perfil-recarregar">Tentar de novo</button></div>';
     const d = p.dados || {}, existe = d.existe || {};
     let h = "";
     if (existe.feedbacks !== false) {
-      // pedido do RH (07/12/2026): o registro do feedback nunca vai para o membro, só os combinados
-      // (o servidor já devolve só isso; o filtro aqui cobre o "Ver como", que usa o que o login do RH leu)
-      const lista = (d.feedbacks || []).filter((f) => String(f.combinados || "").trim());
-      const item = (f) => '<div class="perfil-feedback"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:var(--navy)">' + esc(calc.fmtDataAno(f.data)) + "</b>" +
-        (f.autor ? '<span class="muted">com ' + esc(dom.pessoa(ctx, f.autor).nome) + "</span>" : "") + "</div>" +
-        '<div class="sci">' + c.textoRegistro("Combinados", f.combinados) + "</div></div>";
-      h += '<div class="card"><h3>Meus combinados<span class="extra muted">dos feedbacks com a liderança</span></h3>' +
-        (lista.length ? lista.map(item).join("") : c.vazio("Nenhum combinado registrado para você ainda.")) + "</div>";
+      const lista = d.feedbacks || [];
+      const item = (f) => '<div class="perfil-feedback"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:var(--navy)">Feedback de ' + esc(String(f.tipo || "").toLowerCase()) + "</b>" +
+        '<span class="muted">' + esc(calc.fmtDataAno(f.data)) + (f.autor ? " · por " + esc(dom.pessoa(ctx, f.autor).nome) : "") + "</span>" + (f.retroativo ? c.tag("Registro retroativo", "cinza") : "") + "</div>" +
+        '<div class="sci">' + c.textoRegistro("Situação", f.situacao) + c.textoRegistro("Comportamento", f.comportamento) + c.textoRegistro("Impacto", f.impacto) + c.textoRegistro("Combinados", f.combinados) +
+        (f.adendos ? '<div><div class="k">Adendos</div><div class="adendo">' + esc(f.adendos) + "</div></div>" : "") + "</div></div>";
+      h += '<div class="card"><h3>Meus feedbacks<span class="extra muted">' + esc(lista.length ? plural(lista.length, "registrado", "registrados") + " pela liderança" : "registrados pela liderança") + "</span></h3>" +
+        (lista.length ? lista.map(item).join("") : c.vazio("Nenhum feedback registrado para você ainda.")) + "</div>";
     }
     if (existe.semanal !== false && S) {
       const lista = d.semanal || [];

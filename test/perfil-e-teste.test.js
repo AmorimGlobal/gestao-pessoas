@@ -95,7 +95,7 @@ test("ciclo de teste no servidor: a 360° de quem está fora do teste é recusad
   assert.equal(acima.status, 403, "Helena está fora do teste: Rafael não a avalia");
 });
 
-test("perfil: o servidor devolve só os combinados dos feedbacks e as semanas da pessoa da sessão, sem os anulados", async () => {
+test("perfil: o servidor devolve só os feedbacks e as semanas da pessoa da sessão, sem os anulados nem a evidência", async () => {
   const bx = criarBitrixFalso({
     usuarios: [{ ID: "3", NAME: "Carla", LAST_NAME: "Mendes", UF_DEPARTMENT: [11] }, { ID: "100", NAME: "Ana", LAST_NAME: "Ribeiro", UF_DEPARTMENT: [11] },
       { ID: "101", NAME: "Bruno", LAST_NAME: "Teixeira", UF_DEPARTMENT: [11] }],
@@ -103,13 +103,12 @@ test("perfil: o servidor devolve só os combinados dos feedbacks e as semanas da
   });
   await provisionar({ chamar: bx.chamar });
   const portal = await abrirPortal(bx.chamar, ["feedbacks", "semanal"]);
-  const fb = (resp, data, tipo, estagio, combinados) => portal.criar("feedbacks", { titulo: "Feedback · " + resp, responsavel: resp, autor: "3", data, tipo, estagio,
-    situacao: "Na reunião de " + data, comportamento: "Trouxe a proposta pronta", impacto: "A decisão saiu na hora", combinados, adendos: "[01/11] corrigido", planoId: "55" });
-  await fb("100", "2026-10-02", "Reconhecimento", "SUCCESS", "Repetir a pauta antes das reuniões");
-  await fb("100", "2026-11-10", "Desenvolvimento", "NEW", "Avisar na véspera quando um prazo estiver em risco");
-  await fb("100", "2026-10-20", "Desenvolvimento", "NEW", ""); // registro antigo, sem combinados
-  await fb("100", "2026-09-01", "Desenvolvimento", "FAIL", "Anulado");
-  await fb("101", "2026-11-01", "Reconhecimento", "SUCCESS", "Do Bruno");
+  const fb = (resp, data, tipo, estagio) => portal.criar("feedbacks", { titulo: "Feedback · " + resp, responsavel: resp, autor: "3", data, tipo, estagio,
+    situacao: "Na reunião de " + data, comportamento: "Trouxe a proposta pronta", impacto: "A decisão saiu na hora", combinados: "", planoId: "55" });
+  await fb("100", "2026-10-02", "Reconhecimento", "SUCCESS");
+  await fb("100", "2026-11-10", "Desenvolvimento", "NEW");
+  await fb("100", "2026-09-01", "Desenvolvimento", "FAIL");
+  await fb("101", "2026-11-01", "Reconhecimento", "SUCCESS");
   const sem = (resp, semana, estagio) => portal.criar("semanal", { titulo: "Semana · " + resp, responsavel: resp, semana, estagio, papel: "Membro", respostas: "1. Como foi a semana?\nBoa", respondidas: 1 });
   await sem("100", "2026-11-07", "NEW");
   await sem("100", "2026-11-14", "SUCCESS");
@@ -125,12 +124,10 @@ test("perfil: o servidor devolve só os combinados dos feedbacks e as semanas da
   await handler({ method: "POST", body: { auth: "tk", o: "perfil" } }, r2, { env, chamar: bx.chamar, usuarioDoToken: async () => "100" });
   assert.equal(r2.statusCode, 200, r2.corpo);
   const j = JSON.parse(r2.corpo);
-  assert.deepEqual(j.feedbacks.map((f) => [f.data, f.combinados]), [["2026-11-10", "Avisar na véspera quando um prazo estiver em risco"], ["2026-10-02", "Repetir a pauta antes das reuniões"]],
-    "os mais recentes primeiro, sem o anulado, sem o que não tem combinados e sem o do Bruno");
+  assert.deepEqual(j.feedbacks.map((f) => [f.data, f.tipo]), [["2026-11-10", "Desenvolvimento"], ["2026-10-02", "Reconhecimento"]], "os mais recentes primeiro, sem o anulado e sem o do Bruno");
   assert.equal(j.feedbacks[0].autor, "3");
-  // pedido do RH (07/12/2026): o registro do feedback nunca vai para o membro, só os combinados
-  assert.deepEqual(Object.keys(j.feedbacks[0]).sort(), ["autor", "combinados", "data", "id"]);
-  assert.ok(!/Trouxe a proposta|decisão saiu|Na reunião de|corrigido|Desenvolvimento|Reconhecimento/.test(r2.corpo), "nada do registro do feedback");
+  assert.equal(j.feedbacks[0].comportamento, "Trouxe a proposta pronta");
+  assert.ok(!("planoId" in j.feedbacks[0]) && !("evidencia" in j.feedbacks[0]), "sem o vínculo com plano nem a evidência");
   assert.deepEqual(j.semanal.map((s) => s.semana), ["2026-11-14", "2026-11-07"]);
   assert.deepEqual(j.existe, { feedbacks: true, semanal: true });
   assert.ok(!/Bruno|101/.test(r2.corpo), "nada de outra pessoa");

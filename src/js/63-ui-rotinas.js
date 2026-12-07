@@ -255,10 +255,11 @@
       c.campo({ nome: "comportamento", rotulo: "Comportamento", tipo: "textoLongo", valor: v.comportamento, ajuda: "O que a pessoa fez ou disse, de um jeito que outra pessoa também observaria." }) +
       c.campo({ nome: "impacto", rotulo: "Impacto", tipo: "textoLongo", valor: v.impacto, ajuda: "O efeito no resultado, na equipe ou no cliente." }) +
       c.campo({ nome: "combinados", rotulo: "Combinados", tipo: "textoLongo", valor: v.combinados, linhas: 2, ajuda: "O que vocês combinaram a partir desta conversa." }) +
-      // pedido do RH (07/12/2026): tudo é obrigatório, e só os combinados vão para o membro
+      // pedido do RH (07/12/2026): tudo é obrigatório, e os combinados vão para o membro por aviso do Bitrix.
+      // O feedback inteiro continua no Perfil dele (o usuário pediu para manter, 07/12/2026).
       '<div class="aviso-atencao" style="margin:-4px 0 14px">' + (f
-        ? "O membro vê os combinados no Perfil. Se você mudar os combinados, os novos são enviados diretamente a ele quando você clicar em \"" + BOTAO_EDITAR + "\". Situação, comportamento e impacto não vão para o membro."
-        : "Situação, comportamento e impacto ficam só no registro e não vão para o membro. Os combinados, sim: são enviados diretamente ao membro no momento em que você clicar em \"" + BOTAO_ENVIAR + "\".") + "</div>" +
+        ? "O membro vê este feedback no Perfil dele. Se você mudar os combinados, os novos são enviados diretamente a ele, como aviso do Bitrix, quando você clicar em \"" + BOTAO_EDITAR + "\"."
+        : "Os combinados são enviados diretamente ao membro, como aviso do Bitrix, no momento em que você clicar em \"" + BOTAO_ENVIAR + "\". O membro também vê este feedback no Perfil dele.") + "</div>" +
       (rh && !f ? '<div class="grupo-form"><div class="rotulo-grupo">Só o RH</div>' + c.campo({ nome: "retroativo", rotulo: "Registro retroativo", tipo: "simNao", textoCheck: "Feedback dado antes do app (exige a evidência original)" }) +
         c.campo({ nome: "evidencia", rotulo: "Evidência original", tipo: "arquivo", multiplo: true, opcional: true, ajuda: "E-mail, ata ou documento. Sem anexo, o retroativo não conta para a trava do encerramento." }) + "</div>" : "") +
       '<div id="revisao-sci"></div></div>';
@@ -334,8 +335,8 @@
       return novo;
     }, op);
   };
-  /** Os combinados vão para o membro como aviso do Bitrix (pedido do RH, 07/12/2026): só os combinados, nunca
-      situação, comportamento ou impacto. Uma falha no aviso não desfaz o registro: vira a mensagem final. */
+  /** Os combinados vão para o membro como aviso do Bitrix (pedido do RH, 07/12/2026): o aviso leva só os combinados.
+      Uma falha no aviso não desfaz o registro: vira a mensagem final. */
   async function enviarCombinados(m, dados, atualizados, op, feito) {
     const nome = primeiroNome(m.nome);
     if (!m.responsavel) { op.mensagem = feito + ", mas " + nome + " não tem usuário no Bitrix: os combinados não foram enviados."; return; }

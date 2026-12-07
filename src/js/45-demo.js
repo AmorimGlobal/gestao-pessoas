@@ -679,9 +679,8 @@
         const desc = (k) => (a, b) => (String(a[k] || "") < String(b[k] || "") ? 1 : -1);
         return {
           existe: { feedbacks: true, semanal: true },
-          // como lib/perfil-membro.js: só os combinados (07/12/2026)
-          feedbacks: (d.registros.feedbacks || []).filter((f) => meu(f) && String(f.combinados || "").trim()).sort(desc("data"))
-            .map((f) => ({ id: f.id, data: f.data, combinados: String(f.combinados).trim(), autor: String(f.autor || f.criadoPor || "") })),
+          feedbacks: (d.registros.feedbacks || []).filter(meu).sort(desc("data")).map((f) => ({ id: f.id, data: f.data, tipo: f.tipo, situacao: f.situacao, comportamento: f.comportamento,
+            impacto: f.impacto, combinados: f.combinados || "", adendos: f.adendos || "", autor: String(f.autor || f.criadoPor || ""), retroativo: !!f.retroativo, estagio: f.estagio })),
           semanal: (d.registros.semanal || []).filter(meu).sort(desc("semana")).map((s) => ({ id: s.id, semana: s.semana, papel: s.papel || "", respostas: s.respostas || "", respondidas: Number(s.respondidas) || 0 })),
         };
       },
