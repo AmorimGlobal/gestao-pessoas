@@ -11,6 +11,8 @@
    - Os lembretes de 6 e 3 meses saem pela rotina das 8h (lib/avisos.js).
    - A liderança e a coordenação veem a pausa remunerada de cada pessoa da equipe em Ausências
      Programadas (sugestão de 08/12/2026), com a data em que o RH conferiu cada saldo.
+   - Nas duas listas, cada pessoa tem a situação (pedido do RH de 08/12/2026: De férias, Férias agendadas,
+     Férias pendentes, Saldo indisponível, Férias concluídas ou A conferir pelo RH), em vez de "0 dias".
    ===================================================================================== */
 (function (raiz) {
   "use strict";
@@ -32,6 +34,47 @@
     return c.tag("Em dia", "verde");
   }
   const origemDe = (cred) => (cred.origem === "rh" ? "Saldo conferido pelo RH" : cred.ano + "º ano de contrato");
+
+  /* A situação de cada pessoa nas listas do RH e da equipe (pedido do RH de 08/12/2026), em vez de "0 dias" */
+  const COR_SITUACAO = { deFerias: "azul", agendadas: "azul", pendentes: "ambar", indisponivel: "cinza", concluidas: "verde", aConferir: "cinza" };
+  const ORDEM_SITUACAO = ["deFerias", "agendadas", "pendentes", "aConferir", "indisponivel", "concluidas"];
+  /** Uma linha das listas: o membro, os saldos, o resumo de hoje, a pessoa e a situação */
+  function linhaDe(m) {
+    const ctx = E().ctx, hoje = ctx.hoje, ferias = ctx.registros.ferias || [];
+    const r = S.resumo(S.saldos(m, ferias, hoje), hoje);
+    return { m, r, u: dom.pessoa(ctx, m.responsavel), conf: S.diaDaConferencia(m), s: S.situacao(m, ferias, hoje, r) };
+  }
+  /** Do que expira primeiro; depois pela situação e pelo nome */
+  function ordenar(a, b) {
+    const ea = a.r.proximaExpiracao ? a.r.proximaExpiracao.ate : "9999", eb = b.r.proximaExpiracao ? b.r.proximaExpiracao.ate : "9999";
+    if (ea !== eb) return ea < eb ? -1 : 1;
+    const sa = ORDEM_SITUACAO.indexOf(a.s.codigo), sb = ORDEM_SITUACAO.indexOf(b.s.codigo);
+    if (sa !== sb) return sa - sb;
+    return String(a.u.nome || a.m.titulo).localeCompare(String(b.u.nome || b.m.titulo), "pt-BR");
+  }
+  const periodoTxt = (p) => fmt(p.inicio) + (p.fim && p.fim !== p.inicio ? " a " + fmt(p.fim) : "");
+  /** O lado direito da linha: o que explica a situação (as datas, os dias, os 12 meses), a situação e, com dias
+      expirando em até 6 meses, o prazo */
+  function ladoHtml(x, hoje) {
+    const s = x.s, p = x.r.proximaExpiracao;
+    const resta = x.r.disponiveis > 0 ? diasTxt(x.r.disponiveis) + " para usar" : "";
+    const mais = s.proximas.length > 1 ? " e mais " + (s.proximas.length - 1) : "";
+    const texto = {
+      deFerias: s.agora ? ["até " + fmt(s.agora.fim), resta] : [],
+      agendadas: s.proximas.length ? [periodoTxt(s.proximas[0]) + mais, resta] : [],
+      pendentes: [diasTxt(x.r.disponiveis) + (p ? " · " + p.restantes + " até " + fmt(p.ate) : "")],
+      indisponivel: [s.dozeMeses ? "12 meses em " + fmt(s.dozeMeses) : ""],
+    }[s.codigo] || [];
+    const prazo = p && p.ate <= S.addMeses(hoje, 6) ? tagDoPrazo(p, hoje) : "";
+    return '<span class="muted" style="font-size:12.5px">' + esc(texto.filter(Boolean).join(" · ")) + "</span> " + c.tag(s.texto, COR_SITUACAO[s.codigo]) + prazo;
+  }
+  /** "Férias pendentes: 12 · Férias agendadas: 3 · …", só as situações que têm alguém */
+  function contagemHtml(linhas) {
+    const n = {};
+    linhas.forEach((x) => { n[x.s.codigo] = (n[x.s.codigo] || 0) + 1; });
+    const partes = ORDEM_SITUACAO.filter((k) => n[k]).map((k) => S.SITUACOES[k] + ": <b>" + n[k] + "</b>");
+    return partes.length ? '<p class="muted" style="margin-top:0;font-size:12.5px">' + partes.join(" · ") + "</p>" : "";
+  }
   /** "conferido pelo RH em 01/12/2026: 9 dias até 30/06/2027", "conferido pelo RH em 09/12/2026: sem dias em aberto" ou "sem conferência do RH" */
   function conferenciaTxt(m) {
     const dia = S.diaDaConferencia(m);
@@ -78,14 +121,7 @@
 
   /* ================================================================ RH: os saldos de todos */
   function linhasRH() {
-    const ctx = E().ctx, hoje = ctx.hoje;
-    return dom.membrosAtivos(ctx.registros.membros || []).map((m) => {
-      const lista = S.saldos(m, ctx.registros.ferias || [], hoje);
-      return { m, lista, r: S.resumo(lista, hoje), u: dom.pessoa(ctx, m.responsavel) };
-    }).sort((a, b) => {
-      const ea = a.r.proximaExpiracao ? a.r.proximaExpiracao.ate : "9999", eb = b.r.proximaExpiracao ? b.r.proximaExpiracao.ate : "9999";
-      return ea < eb ? -1 : ea > eb ? 1 : String(a.u.nome || a.m.titulo).localeCompare(String(b.u.nome || b.m.titulo), "pt-BR");
-    });
+    return dom.membrosAtivos(E().ctx.registros.membros || []).map(linhaDe).sort(ordenar);
   }
 
   function tela() {
@@ -111,15 +147,13 @@
         "As lideranças veem o saldo da equipe com essa marca. Para conferir, use \"Ajustar saldo\" (sem dias em aberto: salve em branco) ou cole a lista com \"Nome: 0 dias\".</div>";
     }
     h += '<div style="margin-bottom:8px"><button class="btn sec peq" data-acao="saldo-filtro">' + (soPerto ? "Mostrar todos" : "Mostrar só quem tem dias expirando em até 6 meses") + "</button></div>";
-    h += '<div class="card"><h3>Membros<span class="extra muted">' + plural(linhas.length, "pessoa", "pessoas") + "</span></h3>" +
+    h += '<div class="card"><h3>Membros<span class="extra muted">' + plural(linhas.length, "pessoa", "pessoas") + "</span></h3>" + contagemHtml(linhas) +
       (linhas.length ? '<div class="lista">' + linhas.map((x) => {
-        const p = x.r.proximaExpiracao;
         const rh = conferenciaTxt(x.m);
         return '<div class="item">' + c.avatar(x.u, 30) + '<div class="principal-item"><div class="t">' + esc(x.u.nome || x.m.titulo || "") + '</div><div class="d">' +
           "ingresso " + (x.m.ingresso ? fmt(x.m.ingresso) : "não informado") + " · " + esc(rh) +
           (x.r.proximoAno ? " · próximo ano de contrato em " + fmt(x.r.proximoAno.de) : "") + '</div></div><div class="lado">' +
-          '<span class="muted" style="font-size:12.5px">' + diasTxt(x.r.disponiveis) + (p ? " · " + p.restantes + " até " + fmt(p.ate) : "") + "</span> " +
-          (p ? tagDoPrazo(p, hoje) : "") + botaoAjustar(x.m, "link peq") + "</div></div>";
+          ladoHtml(x, hoje) + botaoAjustar(x.m, "link peq") + "</div></div>";
       }).join("") + "</div>" : c.vazio(soPerto ? "Ninguém com dias expirando nos próximos 6 meses." : "Nenhum membro no app.")) + "</div>";
     return h;
   }
@@ -135,24 +169,17 @@
     const st = E(), ctx = st.ctx, uid = String(st.eu.id);
     if (st.visao === "membro" || ehRH()) return "";
     const hoje = ctx.hoje;
-    const linhas = dom.membrosVisiveis(ctx, uid).filter((m) => String(m.responsavel) !== uid).map((m) => {
-      const lista = S.saldos(m, ctx.registros.ferias || [], hoje);
-      return { m, r: S.resumo(lista, hoje), u: dom.pessoa(ctx, m.responsavel), conf: S.diaDaConferencia(m) };
-    }).sort((a, b) => {
-      const ea = a.r.proximaExpiracao ? a.r.proximaExpiracao.ate : "9999", eb = b.r.proximaExpiracao ? b.r.proximaExpiracao.ate : "9999";
-      return ea < eb ? -1 : ea > eb ? 1 : String(a.u.nome || a.m.titulo).localeCompare(String(b.u.nome || b.m.titulo), "pt-BR");
-    });
+    const linhas = dom.membrosVisiveis(ctx, uid).filter((m) => String(m.responsavel) !== uid).map(linhaDe).sort(ordenar);
     if (!linhas.length) return "";
     const semConf = linhas.filter((x) => !x.conf).length;
     return '<div class="card"><h3>Pausa remunerada da equipe<span class="extra muted">' + plural(linhas.length, "pessoa", "pessoas") + "</span></h3>" +
       '<p class="muted" style="margin-top:0;font-size:12.5px">Estimativa do app: o saldo que o RH conferiu, mais 30 dias a cada ano de contrato completado depois da conferência, menos as férias aprovadas no app. ' +
       (semConf ? "Quem está \"sem conferência do RH\" tem só os anos de contrato completados desde " + fmt(S.INICIO) + ". " : "") + "Na dúvida, vale o que o RH confirmar.</p>" +
+      contagemHtml(linhas) +
       '<div class="lista">' + linhas.map((x) => {
-        const p = x.r.proximaExpiracao;
-        const numero = !x.conf && !x.r.disponiveis ? '<span class="muted">não informado</span>' : "<b>" + diasTxt(x.r.disponiveis) + "</b> para usar";
-        const det = [x.conf ? "conferido pelo RH em " + fmt(x.conf) : "", p ? p.restantes + " até " + fmt(p.ate) : "", x.r.proximoAno ? "+" + diasTxt(x.r.proximoAno.dias) + " em " + fmt(x.r.proximoAno.de) : ""].filter(Boolean).join(" · ");
+        const det = [x.conf ? "conferido pelo RH em " + fmt(x.conf) : "sem conferência do RH", x.r.proximoAno ? "+" + diasTxt(x.r.proximoAno.dias) + " em " + fmt(x.r.proximoAno.de) : ""].filter(Boolean).join(" · ");
         return '<div class="item">' + c.avatar(x.u, 30) + '<div class="principal-item"><div class="t">' + esc(x.u.nome || x.m.titulo || "") + '</div><div class="d">' + esc(det) + "</div></div>" +
-          '<div class="lado"><span style="font-size:13px">' + numero + "</span> " + (x.conf ? (p ? tagDoPrazo(p, hoje) : "") : c.tag("sem conferência do RH", "ambar")) + "</div></div>";
+          '<div class="lado">' + ladoHtml(x, hoje) + "</div></div>";
       }).join("") + "</div></div>";
   }
 

@@ -138,3 +138,45 @@ test("api/membro.js, o: \"saldo\": o saldo de quem o token diz, com as férias a
   await handler({ method: "POST", body: { auth: "tk", o: "saldo" } }, r2, { env: { BITRIX_WEBHOOK_URL: "https://portal.exemplo/rest/77/segredo/" }, chamar: bx.chamar, usuarioDoToken: async () => "99", hoje: "2026-12-02" });
   assert.deepEqual(JSON.parse(r2.corpo), { ok: true, existe: false, saldos: [] }, "sem cadastro em Membros");
 });
+test("a situação de cada pessoa (pedido do RH de 08/12/2026): agendou e não tirou não aparece como saldo zerado", () => {
+  const hoje = "2026-12-08";
+  const sit = (m, lista) => S.situacao(Object.assign({ responsavel: "20239", estagio: "ATIVO" }, m), lista || [], hoje);
+  const SEM_RH = { ingresso: "2025-05-21" };
+  // de férias agora, sem conferência do RH (entre 30/11 e 14/12)
+  const agora = sit(SEM_RH, [ferias("5", "2026-11-30", "2026-12-14", 15, { criadoEm: "2026-11-20T10:00:00+03:00" })]);
+  assert.equal(agora.codigo, "deFerias");
+  assert.equal(agora.texto, "De férias");
+  assert.equal(agora.agora.fim, "2026-12-14");
+  // agendou e ainda não tirou: "Férias agendadas", mesmo que ainda sobrem dias
+  const ag = sit(ARIEL, [ferias("30", "2027-01-04", "2027-01-08", 5), ferias("31", "2027-03-01", "2027-03-05", 2)]);
+  assert.equal(ag.codigo, "agendadas");
+  assert.equal(ag.texto, "Férias agendadas");
+  assert.deepEqual(ag.proximas.map((p) => p.inicio), ["2027-01-04", "2027-03-01"]);
+  assert.equal(S.resumo(S.saldos(Object.assign({ responsavel: "20239" }, ARIEL), [ferias("30", "2027-01-04", "2027-01-08", 5)], hoje), hoje).disponiveis, 2);
+  // com saldo e nada agendado
+  assert.equal(sit(ARIEL).codigo, "pendentes");
+  assert.equal(sit(ARIEL).texto, "Férias pendentes");
+  // sem conferência, mas com um ano de contrato fechado depois de 01/12/2026
+  assert.equal(sit({ ingresso: "2025-12-05" }).codigo, "pendentes");
+  // sem 12 meses de contrato
+  const novo = sit({ ingresso: "2026-06-30" });
+  assert.equal(novo.codigo, "indisponivel");
+  assert.equal(novo.texto, "Saldo indisponível");
+  assert.equal(novo.dozeMeses, "2027-06-30");
+  // sem 12 meses, mas com férias aprovadas lá na frente: vale o agendado
+  assert.equal(sit({ ingresso: "2026-06-30" }, [ferias("40", "2027-07-05", "2027-07-11", 7)]).codigo, "agendadas");
+  // tirou tudo: o RH conferiu "sem dias em aberto"
+  const tudo = sit({ ingresso: "2024-05-15", saldoDias: 0, saldoEm: "2026-12-08T13:00:00.000Z" });
+  assert.equal(tudo.codigo, "concluidas");
+  assert.equal(tudo.texto, "Férias concluídas");
+  // sem dias e sem conferência: o app não sabe se a pessoa tirou tudo
+  assert.equal(sit({ ingresso: "2024-05-15" }).codigo, "aConferir");
+  // não contam: day off de hoje, férias que já acabaram, recusadas, bloqueio da liderança, de outra pessoa
+  assert.equal(sit({ ingresso: "2024-05-15" }, [
+    ferias("50", hoje, hoje, 1, { tipo: "Day off" }),
+    ferias("51", "2026-11-16", "2026-11-30", 15),
+    ferias("52", "2027-02-01", "2027-02-07", 7, { estagio: "FAIL" }),
+    ferias("53", "2027-02-08", "2027-02-14", 7, { bloqueio: true, tipo: "" }),
+    ferias("54", "2027-03-01", "2027-03-07", 7, { responsavel: "1" }),
+  ]).codigo, "aConferir");
+});

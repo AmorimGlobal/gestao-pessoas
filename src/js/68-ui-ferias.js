@@ -42,6 +42,7 @@
   const TEXTO_INCOMPLETO = "Gravado sem o tipo ou as datas, por uma falha do app. Cancele e faça o pedido de novo.";
 
   /* ================================================================ TELA */
+  // quem está fora hoje: "De férias" / "De day off" (pedido do RH de 08/12/2026; era "fora agora", em âmbar)
   function linha(p, comPessoa) {
     const ctx = E().ctx;
     const s = F.situacao(ctx, p);
@@ -50,7 +51,7 @@
     return '<div class="item clicavel" data-rota="#/ferias/' + esc(p.id) + '">' + (comPessoa ? c.avatar(quem, 30) : "") +
       '<div class="principal-item"><div class="t">' + (comPessoa ? esc(quem.nome) + " · " : "") + esc(tipoNaTela(p)) + (p.motivoDayOff ? " (" + esc(p.motivoDayOff.toLowerCase()) + ")" : "") + "</div>" +
       '<div class="d">' + esc(F.periodo(p)) + "</div>" + (incompleto(p) ? '<div class="d" style="color:var(--vermelho)">' + esc(TEXTO_INCOMPLETO) + "</div>" : "") + (p.foraDaPolitica && emAndamento(p) ? '<div class="d" style="color:var(--ambar)">Com pontos fora da política</div>' : "") + "</div>" +
-      '<div class="lado">' + (agora ? c.tag("fora agora", "ambar") : c.tag(s.texto, s.cor)) +
+      '<div class="lado">' + (agora ? c.tag(F.NOME_TIPO[p.tipo] ? "De " + F.NOME_TIPO[p.tipo] : "Ausente hoje", "azul") : c.tag(s.texto, s.cor)) +
       (s.prazo && emAndamento(p) ? '<span class="prazo">' + (s.cor === "vermelho" ? "prazo vencido em " : "resposta até ") + calc.fmtData(s.prazo) + "</span>" : "") + "</div></div>";
   }
   function lista(itens, comPessoa, vazio) { return itens.length ? '<div class="lista">' + itens.map((p) => linha(p, comPessoa)).join("") + "</div>" : c.vazio(vazio); }

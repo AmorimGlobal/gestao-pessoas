@@ -790,3 +790,12 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
    - O número é uma estimativa do app, e cada linha diz se o RH conferiu e quando. Sem conferência do RH, a linha tem a marca "sem conferência do RH" e não mostra "0 dias" ("não informado").
    - **O saldo que o RH confere é o daquele dia:** os anos de contrato que fecharam até a conferência já estão nele, e o app só soma os que fecham depois. Assim o "Ajustar saldo" corrige qualquer número. Sem dias em aberto, salve em branco: fica registrado que o RH conferiu. Na lista colada, "Nome: 0 dias" faz o mesmo.
    - Em Ausências Programadas → Saldos, o RH vê quantas pessoas estão sem conferência.
+10. **A situação de cada pessoa no lugar de "0 dias" (pedido do RH de 08/12/2026):** quem agendou e ainda não tirou aparecia com o saldo zerado. Nas listas de Saldos (RH) e da pausa remunerada da equipe (liderança e coordenação), cada pessoa tem uma situação (`S.situacao`, 53-saldo.js), nesta ordem:
+    - **De férias:** está de férias hoje (mostra até quando).
+    - **Férias agendadas:** tem férias aprovadas que ainda não começaram (mostra o período, e os dias que ainda sobram).
+    - **Férias pendentes:** tem dias para usar e nada agendado (mostra os dias e o prazo).
+    - **Saldo indisponível:** ainda não completou 12 meses de contrato (mostra a data em que completa).
+    - **Férias concluídas:** sem dias para usar, com o saldo conferido pelo RH.
+    - **A conferir pelo RH:** sem dias e sem conferência. O app não sabe se a pessoa tirou tudo, então não diz "concluídas". O "Ajustar saldo" (ou "Nome: 0 dias" na lista) resolve.
+    - Contam só as férias aprovadas (não o day off, os bloqueios nem as recusadas). A marca "Expira em menos de 6 (ou 3) meses" continua quando há dias perto do prazo. No alto de cada lista, quantas pessoas há em cada situação.
+    - Em "Próximas ausências", quem está fora hoje aparece com "De férias" ou "De day off" (era "fora agora", em âmbar).

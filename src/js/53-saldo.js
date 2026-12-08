@@ -18,6 +18,7 @@
      conferência já estão nele, e o app só soma os que fecham depois. Assim o "Ajustar saldo" corrige
      qualquer número, e o RH pode conferir "sem dias em aberto" (saldoDias 0 com saldoEm).
    Day off não desconta. A semana de férias coletivas desconta (é parte dos 30 dias).
+   A situação de cada pessoa (De férias, Férias agendadas, pendentes, concluídas, Saldo indisponível) é do pedido do RH de 08/12/2026.
    Funções puras (Node + navegador): test/saldo.test.js.
    ===================================================================================== */
 (function (raiz, fabrica) {
@@ -121,6 +122,44 @@
     };
   }
 
+  /** As férias aprovadas da pessoa que ainda não acabaram, da mais próxima à última -> [{id, inicio, fim}] */
+  function feriasPelaFrente(ferias, uid, hoje) {
+    return (ferias || []).filter((p) => String(p.responsavel) === String(uid) && p.estagio === "SUCCESS" && !p.bloqueio &&
+      p.tipo === "Férias" && calc.dataValida(dia(p.inicio)))
+      .map((p) => ({ id: p.id, inicio: dia(p.inicio), fim: calc.dataValida(dia(p.fim)) ? dia(p.fim) : dia(p.inicio) }))
+      .filter((p) => p.fim >= hoje)
+      .sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
+  }
+
+  /** A situação das férias da pessoa, para o RH e a liderança (pedido do RH de 08/12/2026): "0 dias" não dizia se a
+      pessoa já tirou tudo, se agendou e ainda não tirou ou se ainda não completou 12 meses. Na ordem:
+      - de férias agora; senão, com férias aprovadas pela frente: "Férias agendadas" (mesmo que ainda sobrem dias);
+      - com dias para usar: "Férias pendentes";
+      - sem dias e sem 12 meses de contrato: "Saldo indisponível";
+      - sem dias e com o saldo conferido pelo RH: "Férias concluídas";
+      - sem dias e sem conferência: o app não sabe se a pessoa tirou tudo, então "A conferir pelo RH".
+      -> {codigo, texto, agora, proximas, dozeMeses} */
+  const SITUACOES = {
+    deFerias: "De férias", agendadas: "Férias agendadas", pendentes: "Férias pendentes",
+    indisponivel: "Saldo indisponível", concluidas: "Férias concluídas", aConferir: "A conferir pelo RH",
+  };
+  function situacao(membro, ferias, hoje, jaResumido) {
+    const m = membro || {};
+    const r = jaResumido || resumo(saldos(m, ferias, hoje), hoje);
+    const frente = feriasPelaFrente(ferias, m.responsavel, hoje);
+    const agora = frente.find((p) => p.inicio <= hoje) || null;
+    const ingresso = dia(m.ingresso);
+    const dozeMeses = calc.dataValida(ingresso) ? addMeses(ingresso, 12) : "";
+    let codigo;
+    if (agora) codigo = "deFerias";
+    else if (frente.length) codigo = "agendadas";
+    else if (r.disponiveis > 0) codigo = "pendentes";
+    else if (dozeMeses && dozeMeses > hoje) codigo = "indisponivel";
+    else if (diaDaConferencia(m)) codigo = "concluidas";
+    else codigo = "aConferir";
+    return { codigo, texto: SITUACOES[codigo], agora, proximas: frente.filter((p) => p !== agora), dozeMeses };
+  }
+
   /** Os avisos de expiração que caem entre o dia útil anterior (exclusive) e hoje (inclusive), como os da 4.4:
       a rotina das 8h não guarda estado, e o marco de um fim de semana sai no dia útil seguinte.
       -> [{meses, dias, ate, origem}] */
@@ -179,5 +218,6 @@
     return null;
   }
 
-  return { INICIO, DIAS_POR_ANO, AVISOS_MESES, PRAZO_SALDO_2026, addMeses, diaDaConferencia, creditos, usos, saldos, resumo, avisosDoDia, textoAviso, lerLista, acharMembro };
+  return { INICIO, DIAS_POR_ANO, AVISOS_MESES, PRAZO_SALDO_2026, SITUACOES, addMeses, diaDaConferencia, creditos, usos, saldos, resumo, feriasPelaFrente, situacao,
+    avisosDoDia, textoAviso, lerLista, acharMembro };
 });
