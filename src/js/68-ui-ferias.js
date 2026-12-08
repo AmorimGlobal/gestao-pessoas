@@ -173,6 +173,8 @@
       (E().verComo ? "" : ' <a href="#" data-acao="meu-aniversario">' + (u.aniversario ? "Atualizar" : "Cadastrar") + "</a>");
     // o saldo de pausa remunerada da pessoa e até quando vale (01/12/2026)
     if (GP.telas.saldo) h += GP.telas.saldo.cardHtml();
+    // a pausa remunerada de cada pessoa da equipe, para a liderança e a coordenação (sugestão de 08/12/2026)
+    if (GP.telas.saldo && GP.telas.saldo.equipeHtml) h += GP.telas.saldo.equipeHtml();
     h += '<div class="card"><h3>Seus pedidos e ausências</h3><p class="muted" style="margin-top:0;font-size:12.5px">' + aniv + "</p>" + lista(meus, false, "Nenhum pedido em andamento nem ausência sua daqui em diante.") + "</div>";
     if (daEquipe.length) h += '<div class="card"><h3>' + (ehRH() ? "Pedidos com a liderança" : "Pedidos da equipe em andamento") + '<span class="extra muted">' + plural(daEquipe.length, "pedido", "pedidos") + "</span></h3>" + lista(daEquipe, true, "") + "</div>";
     if (visao !== "membro") h += '<div class="card"><h3>' + (ehRH() ? "Próximas ausências" : "Próximas ausências da equipe") + '<span class="extra muted">aprovadas · ' + plural(aprovadas.length, "ausência", "ausências") + "</span></h3>" +

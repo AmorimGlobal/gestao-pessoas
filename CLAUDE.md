@@ -93,7 +93,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 243 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 244 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -245,6 +245,10 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
     - permissão da tabela só para o RH;
     - o RH com Ler e Editar "Todos" no funil 7.
 - **07/12/2026, "Ajustar saldo" mais fácil de achar (pedido do usuário):** o ajuste do saldo de pausa remunerada (o saldo do RH: dias em aberto e "usar até", 68-ui-saldo.js) já existia em Férias → Saldos. Agora o botão "Ajustar saldo" também fica na ficha do membro e na tela de cada pedido de férias (só a visão RH, e só com os campos no Bitrix), a ficha mostra a linha "Pausa remunerada", e o painel mostra o saldo de hoje, com cada saldo valendo, antes da mudança (`GP.telas.saldo.botaoAjustar` e `resumoDoMembro`).
+- **08/12/2026, pausa remunerada da equipe (sugestão da Coordenação Comercial, pelo RH; docs seção 18, item 9):**
+  - `GP.telas.saldo.equipeHtml` (68-ui-saldo.js), em Ausências Programadas para a liderança e a coordenação (`dom.membrosVisiveis`, fora a própria pessoa): dias para usar, o que expira primeiro e o próximo ano de contrato de cada um.
+  - Confiabilidade (o usuário temia o saldo "não fidedigno"): cada linha diz "conferido pelo RH em" ou "sem conferência do RH", e sem conferência e sem dias mostra "não informado", nunca "0 dias". A tela do RH conta quem falta conferir.
+  - **Regra nova em 53-saldo.js:** o saldo do RH é o do dia da conferência (`diaDaConferencia`, `saldoEm` em Brasília). Os anos de contrato que fecharam até esse dia não somam mais (`creditos`). Antes, um aniversário depois de 01/12/2026 somava 30 dias mesmo quando o RH já tinha contado o ano, e o "Ajustar saldo" não conseguia corrigir. Os 16 saldos de 01/12 não mudam: ninguém fazia aniversário de contrato nesse dia. "Ajustar saldo" em branco e "Nome: 0 dias" registram "conferido, sem dias em aberto".
 - **07/12/2026, "Ausências Programadas" e o grupo que não tira férias junto (pedidos do RH, docs seção 18, itens 7 e 8):**
   - **Nome do módulo:** "Férias" e "Férias e ausências" viraram "Ausências Programadas" no menu, nos títulos, nos voltar e nos avisos. A tabela do CRM continua "Férias e ausências" (o título é a chave da descoberta), e o tipo continua "Férias". A CEO ganhou o módulo (`ROTAS_CEO`), para validar o grupo.
   - **Grupo:** `gp_config.feriasGrupo = { pessoas: [{id, nome}], validador: {id, nome} }` (Configuração → "Ausências Programadas: grupo que não tira férias junto"). Nada disso vai para o código: o repositório é público.

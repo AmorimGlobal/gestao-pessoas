@@ -54,6 +54,26 @@ test("o saldo do RH vale na hora, mesmo salvo à noite (a conferência fica em U
   assert.equal(S.resumo(S.saldos(noite, [], "2026-12-01"), "2026-12-01").disponiveis, 7);
 });
 
+test("o saldo que o RH confere é o do dia (08/12/2026): os anos de contrato que fecharam até a conferência já estão nele", () => {
+  // ingresso 08/12/2025; o RH informou 23 dias em 01/12/2026, que já eram do 1º ano de contrato
+  const sam = { responsavel: "7", ingresso: "2025-12-08", saldoDias: 23, saldoAte: "2027-06-30", saldoEm: "2026-12-01T15:00:00.000Z" };
+  assert.equal(S.diaDaConferencia(sam), "2026-12-01");
+  assert.equal(S.resumo(S.saldos(sam, [], "2026-12-08"), "2026-12-08").disponiveis, 53, "o aniversário depois da conferência ainda soma");
+  // o RH confere de novo depois do aniversário: o número dele passa a ser o total, e só o ano seguinte soma
+  const conferida = Object.assign({}, sam, { saldoEm: "2026-12-09T13:00:00.000Z" });
+  const r = S.resumo(S.saldos(conferida, [], "2026-12-09"), "2026-12-09");
+  assert.deepEqual([r.disponiveis, r.proximoAno.de], [23, "2027-12-08"]);
+  // à noite em Brasília a conferência já é do dia seguinte em UTC, e continua contando como o dia dela
+  const noite = Object.assign({}, sam, { saldoEm: "2026-12-08T02:00:00.000Z" }); // 07/12 às 23h
+  assert.equal(S.diaDaConferencia(noite), "2026-12-07");
+  assert.equal(S.resumo(S.saldos(noite, [], "2026-12-08"), "2026-12-08").disponiveis, 53, "o aniversário de 08/12 é depois da conferência de 07/12");
+  // "sem dias em aberto" conferido pelo RH: zero, e os anos seguintes somam normalmente
+  const zero = { responsavel: "8", ingresso: "2025-12-03", saldoDias: 0, saldoAte: "", saldoEm: "2026-12-09T13:00:00.000Z" };
+  assert.equal(S.resumo(S.saldos(zero, [], "2026-12-09"), "2026-12-09").disponiveis, 0);
+  assert.equal(S.resumo(S.saldos({ responsavel: "8", ingresso: "2025-12-03" }, [], "2026-12-09"), "2026-12-09").disponiveis, 30, "sem a conferência, o app somava o aniversário de 03/12");
+  assert.equal(S.diaDaConferencia({ ingresso: "2025-12-03" }), "");
+});
+
 test("uma férias maior que o saldo do RH passa o resto para o ano de contrato que já vale; antes dele, não desconta", () => {
   const antes = S.saldos(ARIEL, [ferias("30", "2027-02-01", "2027-02-23", 23)], "2026-12-01");
   assert.deepEqual(antes.map((c) => c.usados), [7, 0, 0], "em fevereiro de 2027 o ano de contrato ainda não começou");

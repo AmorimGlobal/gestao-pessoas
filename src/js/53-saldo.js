@@ -14,6 +14,9 @@
    - as férias aprovadas descontam, primeiro do saldo que expira antes. Do saldo do RH, só as
      registradas depois que o RH conferiu o saldo (saldoEm): as anteriores ele já descontou.
      De um ano de contrato, só as que começam dentro do período dele.
+   - o saldo que o RH confere é o daquele dia (08/12/2026): os anos de contrato que fecharam até a
+     conferência já estão nele, e o app só soma os que fecham depois. Assim o "Ajustar saldo" corrige
+     qualquer número, e o RH pode conferir "sem dias em aberto" (saldoDias 0 com saldoEm).
    Day off não desconta. A semana de férias coletivas desconta (é parte dos 30 dias).
    Funções puras (Node + navegador): test/saldo.test.js.
    ===================================================================================== */
@@ -38,6 +41,11 @@
   }
   const dia = (x) => String(x || "").slice(0, 10);
   const instante = (x) => { const t = Date.parse(String(x || "")); return isNaN(t) ? null : t; };
+  /** O dia, em Brasília, em que o RH conferiu o saldo da pessoa ("" se nunca conferiu) */
+  function diaDaConferencia(membro) {
+    const t = instante(membro && membro.saldoEm);
+    return t === null ? "" : new Date(t - 3 * 3600 * 1000).toISOString().slice(0, 10);
+  }
 
   /** Os saldos da pessoa antes dos descontos: o do RH e um por aniversário de contrato a partir de INICIO.
       membro = item do Membros ({ingresso, saldoDias, saldoAte, saldoEm}). Gera até 2 anos depois de hoje
@@ -50,12 +58,14 @@
       lista.push({ origem: "rh", dias: diasRH, de: dia(m.saldoEm) || INICIO, ate: dia(m.saldoAte), desde: m.saldoEm || "" });
     }
     const ingresso = dia(m.ingresso);
+    const conferido = diaDaConferencia(m);
     if (calc.dataValida(ingresso)) {
       const limite = addMeses(hoje, 24);
       for (let k = 1; k < 80; k++) {
         const de = addMeses(ingresso, 12 * k);
         if (de > limite) break;
-        if (de < INICIO) continue;
+        // antes da regra, ou já dentro do saldo que o RH conferiu
+        if (de < INICIO || (conferido && de <= conferido)) continue;
         lista.push({ origem: "contrato", ano: k, dias: DIAS_POR_ANO, de, ate: calc.addDias(addMeses(ingresso, 12 * (k + 1)), -1) });
       }
     }
@@ -169,5 +179,5 @@
     return null;
   }
 
-  return { INICIO, DIAS_POR_ANO, AVISOS_MESES, PRAZO_SALDO_2026, addMeses, creditos, usos, saldos, resumo, avisosDoDia, textoAviso, lerLista, acharMembro };
+  return { INICIO, DIAS_POR_ANO, AVISOS_MESES, PRAZO_SALDO_2026, addMeses, diaDaConferencia, creditos, usos, saldos, resumo, avisosDoDia, textoAviso, lerLista, acharMembro };
 });

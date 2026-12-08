@@ -785,3 +785,8 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
    - Se quem valida também estiver no grupo, os pedidos dela seguem o caminho de sempre.
    - As datas já reservadas que o formulário mostra vêm de `api/membro.js`, que lê a configuração (`app.option.get`) com o token de quem pede. Se a leitura falhar, valem as equipes, e o servidor deixa o aviso no log.
    - **Permissão:** quem valida precisa ler e editar os itens das pessoas do grupo na tabela "Férias e ausências" (CRM → Configurações → Permissões). Para a CEO, que chefia o departamento raiz, "Departamento e subdepartamentos" já cobre todos.
+9. **Pausa remunerada da equipe (sugestão de 08/12/2026):**
+   - Em Ausências Programadas, a liderança e a coordenação veem quantos dias cada pessoa da equipe tem para usar, o que expira primeiro e quando vem o próximo ano de contrato.
+   - O número é uma estimativa do app, e cada linha diz se o RH conferiu e quando. Sem conferência do RH, a linha tem a marca "sem conferência do RH" e não mostra "0 dias" ("não informado").
+   - **O saldo que o RH confere é o daquele dia:** os anos de contrato que fecharam até a conferência já estão nele, e o app só soma os que fecham depois. Assim o "Ajustar saldo" corrige qualquer número. Sem dias em aberto, salve em branco: fica registrado que o RH conferiu. Na lista colada, "Nome: 0 dias" faz o mesmo.
+   - Em Ausências Programadas → Saldos, o RH vê quantas pessoas estão sem conferência.
