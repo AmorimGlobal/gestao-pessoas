@@ -167,6 +167,20 @@
     const seg = calc.addDias(natal, -((calc.diaSemana(natal) + 6) % 7));
     return [{ n: 1, inicio: seg, fim: calc.addDias(seg, 4), rotulo: "a do Natal" }, { n: 2, inicio: calc.addDias(seg, 7), fim: calc.addDias(seg, 11), rotulo: "a do Ano Novo" }];
   }
+  /** O fim de ano do ciclo, trancado para as férias comuns (pedido do usuário de 08/12/2026: "tranca as 3 últimas semanas de
+      dezembro no calendário de todos os anos para que ninguém agende férias normal, para ficar só com a coletiva"): a semana
+      antes da do Natal, a do Natal e a do Ano Novo, de segunda a domingo. Em 2026, de 14/12/2026 a 03/01/2027. */
+  function fimDeAno(ciclo) {
+    const s = semanasColetivas(ciclo);
+    return { inicio: calc.addDias(s[0].inicio, -7), fim: calc.addDias(s[1].inicio, 6) };
+  }
+  /** O fim de ano que o período cruza (o do ciclo em que ele começa ou o do seguinte), ou null */
+  function fimDeAnoQueCruza(per) {
+    if (!per || !per.inicio) return null;
+    const c = cicloDe(per.inicio);
+    const fim = per.fim || per.inicio;
+    return [fimDeAno(c), fimDeAno(proximoCiclo(c))].find((f) => per.inicio <= f.fim && f.inicio <= fim) || null;
+  }
   /** A escolha da semana de férias coletivas abre na primeira segunda-feira de outubro do ano do Natal (pedido do RH
       de 25/11/2026). Antes disso, a semana não aparece para escolher. */
   function aberturaColetiva(ciclo) { return proximaSegunda(ciclo.ano + "-10-01"); }
@@ -270,6 +284,7 @@
       if (o.coletiva && cruzam(per, o.coletiva)) bloqueio = "sua semana de férias coletivas";
       else if ((o.outros || []).some((x) => cruzam(per, { inicio: x.inicio, fim: fimDe(x) }))) bloqueio = "você já tem um pedido nesse período";
       else if ((o.evitar || []).some((x) => cruzam(per, x))) bloqueio = "cruza o outro período";
+      else if (fimDeAnoQueCruza(per)) bloqueio = "fim de ano: só a semana coletiva";
       else if (naEquipe.some((x) => x.bloqueio)) bloqueio = "bloqueado pela liderança";
       else if (naEquipe.length) bloqueio = o.pessoa && o.pessoa.grupo ? "já reservado no seu grupo de férias" : "já reservado na equipe";
       lista.push(Object.assign(per, { bloqueio }));
@@ -340,6 +355,11 @@
       if (cruza) erros.push("Essa semana cai num período de férias seu (" + periodoCurto(cruza) + ").");
       return { erros, fora, ok, dias };
     }
+
+    // fim de ano (08/12/2026): nas 3 últimas semanas do ano só vale a semana de férias coletivas, para todos os contratos.
+    // Só o pedido da pessoa: o RH ainda registra direto, e o day off não entra.
+    const fa = p.tipo === "Férias" ? fimDeAnoQueCruza(per) : null;
+    if (fa) erros.push("De " + periodoCurto(fa) + " só vale a semana de férias coletivas: nas 3 últimas semanas do ano não dá para pedir as outras férias.");
 
     if (pelaPolitica) {
       // as regras do protótipo do RH (06/11/2026): travam o pedido, em vez de virar ponto a justificar
@@ -581,7 +601,7 @@
   return {
     EMAIL_RH, TIPOS, PRAZOS, FERIAS_ANO, PARCELAS, MODALIDADES, MESES_PARA_PEDIR, MESES_PARA_SAIR, PAUSA_MAX, POLITICA, NOME_TIPO, SITUACAO_CURTA,
     diasCorridos, periodo, periodoCurto, pedidosDe, dadosDaPessoa, conferirPedido, ehColetiva, nomeDoPedido,
-    cicloDe, proximoCiclo, semanasColetivas, aberturaColetiva, coletivaAberta, addMeses, segueALei, liberacao, partesDoCiclo, coletivaDoCiclo, restanteDoCiclo,
+    cicloDe, proximoCiclo, semanasColetivas, fimDeAno, fimDeAnoQueCruza, aberturaColetiva, coletivaAberta, addMeses, segueALei, liberacao, partesDoCiclo, coletivaDoCiclo, restanteDoCiclo,
     grupoDe, noGrupo, mesmaEquipe, reservasDaEquipe, opcoesDeInicio, conferenciaParaDecidir, prioridadeColetiva, fimDe, proximaSegunda,
     ehBloqueio, bloqueiosDe, bloqueiosVisiveis,
     registradas, visiveisPara, proximas,

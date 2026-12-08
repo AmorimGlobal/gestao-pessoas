@@ -488,6 +488,7 @@ details.politica summary { cursor: pointer; font-weight: 700; color: var(--navy)
 .fe-dias .col, .fe-legenda i.col { background: var(--roxo-bg); color: var(--roxo); }
 .fe-dias .res, .fe-legenda i.res { background: var(--ambar-bg); color: var(--ambar); }
 .fe-dias .blq, .fe-legenda i.blq { background: var(--vermelho-bg); color: var(--vermelho); }
+.fe-dias .fimano, .fe-legenda i.fimano { background: var(--cinza-bg); color: var(--muted); text-decoration: line-through; }
 .fe-dias .meu, .fe-legenda i.meu { background: var(--verde); color: #fff; }
 .fe-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 11.5px; color: var(--muted); }
 .fe-legenda span { display: inline-flex; align-items: center; gap: 5px; }

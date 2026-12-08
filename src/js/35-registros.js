@@ -46,7 +46,8 @@
     switch (def.tipo) {
       case "lista": return v ? ((enumInfo && enumInfo.porValor[v]) || "") : "";
       case "pessoa": return v ? Number(v) : "";
-      case "simNao": return v ? 1 : 0;
+      // o crm.item.* lê e grava o campo sim/não como "Y"/"N": 1 e 0 viravam "N" (08/12/2026, a semana coletiva gravada como férias comuns)
+      case "simNao": return v ? "Y" : "N";
       case "numero": return v === null || v === undefined || v === "" ? "" : Number(v);
       case "data": return v || "";
       default: return v === null || v === undefined ? "" : String(v);

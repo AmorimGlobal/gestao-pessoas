@@ -81,7 +81,8 @@ test("férias pela política: o que não pode trava o pedido (60 dias, ciclo, di
   assert.ok(r.erros.some((x) => /10 dias corridos: a política aceita 23 dias de uma vez, ou 7 \+ 16, ou 8 \+ 15/.test(x)));
   assert.deepEqual(r.fora, [], "nada vira ponto a justificar: o pedido não sai");
   // a equipe: as férias da Ana (07/12 a 21/12, aguardando o RH) ocupam a data
-  r = F.conferirPedido(ctx, { tipo: "Férias", inicio: "2026-12-14", fim: "2027-01-05" }, bruno);
+  // (o período de 7 dias acaba antes do fim de ano, que é trancado desde 08/12/2026)
+  r = F.conferirPedido(ctx, { tipo: "Férias", inicio: "2026-12-07", fim: "2026-12-13" }, bruno);
   assert.deepEqual(r.erros, ["Já reservado na sua equipe: 07/12 a 21/12 (aguardando o RH). A data fica com quem pediu primeiro."]);
   // o período que a liderança bloqueou (a Carla: 12/04 a 23/04/2027) trava o pedido, com a mensagem própria
   r = F.conferirPedido(ctx, { tipo: "Férias", inicio: "2027-04-05", fim: "2027-04-27" }, bruno);
@@ -542,4 +543,38 @@ test("configDoApp: lê o gp_config com o token da sessão (o JSON vem em texto),
   assert.deepEqual(await configDoApp("https://portal.exemplo/rest/1/x/", "tk", resposta({ result: "" })), {});
   assert.deepEqual(await configDoApp("https://portal.exemplo/rest/1/x/", "tk", resposta({ result: { a: 1 } })), { a: 1 });
   await assert.rejects(configDoApp("https://portal.exemplo/rest/1/x/", "tk", resposta({ error: "expired_token" })), /expired_token/);
+});
+
+test("fim de ano (08/12/2026): as 3 últimas semanas do ano ficam só para a semana coletiva, todo ano", () => {
+  assert.deepEqual(F.fimDeAno(F.cicloDe("2026-12-08")), { inicio: "2026-12-14", fim: "2027-01-03" });
+  assert.deepEqual(F.fimDeAno(F.cicloDe("2027-12-01")), { inicio: "2027-12-13", fim: "2028-01-02" });
+  assert.equal(F.fimDeAnoQueCruza({ inicio: "2026-12-07", fim: "2026-12-13" }), null, "a semana antes fica livre");
+  assert.equal(F.fimDeAnoQueCruza({ inicio: "2027-01-04", fim: "2027-01-10" }), null, "a semana depois fica livre");
+  assert.ok(F.fimDeAnoQueCruza({ inicio: "2027-10-25", fim: "2027-12-20" }), "começa no ciclo anterior e entra no fim de ano seguinte");
+
+  const ctx = contexto("3");
+  // CLT: trava o pedido (não vira só ponto fora da política)
+  const clt = F.conferirPedido(ctx, { tipo: "Férias", inicio: "2026-12-14", fim: "2026-12-20", cobertura: "x", justificativa: "x" }, pessoa(ctx, "3", { contrato: "CLT" }));
+  assert.ok(clt.erros.some((e) => /3 últimas semanas do ano/.test(e)), clt.erros.join(" | "));
+  // a semana coletiva continua valendo, e o day off não entra
+  const sem = F.semanasColetivas(F.cicloDe("2026-12-01"));
+  const col = F.conferirPedido(ctx, { tipo: "Férias", coletiva: true, inicio: sem[1].inicio, fim: sem[1].fim }, pessoa(ctx, "3"));
+  assert.ok(!col.erros.some((e) => /3 últimas semanas/.test(e)), col.erros.join(" | "));
+  const day = F.conferirPedido(ctx, { tipo: "Day off", motivoDayOff: "Aniversário", inicio: "2026-12-15", justificativa: "x" }, pessoa(ctx, "3"));
+  assert.ok(!day.erros.some((e) => /3 últimas semanas/.test(e)));
+  // pela política (PJ): as datas de início que cruzam o fim de ano aparecem com o motivo
+  const ops = F.opcoesDeInicio(ctx, F.cicloDe("2027-12-01"), 7, { pessoa: pessoa(ctx, "3", { contrato: "PJ", ingresso: "2020-01-01" }), reservas: [] });
+  const motivo = (d) => (ops.find((o) => o.inicio === d) || {}).bloqueio;
+  assert.equal(motivo("2027-12-06"), "");
+  assert.equal(motivo("2027-12-13"), "fim de ano: só a semana coletiva");
+  assert.equal(motivo("2027-12-27"), "fim de ano: só a semana coletiva");
+  assert.equal(motivo("2028-01-03"), "");
+});
+
+test("campo sim/não vai ao Bitrix como \"Y\"/\"N\" (com 1/0 a semana coletiva ficava gravada como férias comuns)", () => {
+  const R = require("../src/js/35-registros.js");
+  assert.equal(R.escreverValor({ tipo: "simNao" }, true), "Y");
+  assert.equal(R.escreverValor({ tipo: "simNao" }, false), "N");
+  assert.equal(R.lerValor({ tipo: "simNao" }, "Y"), true);
+  assert.equal(R.lerValor({ tipo: "simNao" }, "N"), false);
 });

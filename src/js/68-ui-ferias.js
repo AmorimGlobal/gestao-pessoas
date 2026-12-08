@@ -474,7 +474,7 @@
     if (!lib.aberta) h += '<div class="aviso-atencao" style="margin-bottom:12px"><b>Sua solicitação abre quando você completar 10 meses de contrato.</b> A partir de ' + calc.fmtDataAno(lib.abreEm) +
       " você poderá agendar férias com início depois de " + calc.fmtDataAno(lib.completa12) + ", data em que completa 12 meses." + (colAberta ? " A semana de férias coletivas você já escolhe." : "") + "</div>";
     // pedido do RH de 25/11/2026: os 23 dias no começo, depois o que a equipe já reservou, o calendário e a semana coletiva
-    h += '<div class="grupo-form"><div class="rotulo-grupo">Os 23 dias</div>' + (lib.aberta ? '<div class="ajuda">Os períodos começam sempre numa segunda-feira.</div>' : "");
+    h += '<div class="grupo-form"><div class="rotulo-grupo">Os 23 dias</div>' + (lib.aberta ? '<div class="ajuda">Os períodos começam sempre numa segunda-feira. As 3 últimas semanas do ano ficam só para a semana de férias coletivas.</div>' : "");
     if (!lib.aberta) h += '<p class="muted" style="margin:0">Abrem em ' + calc.fmtDataAno(lib.abreEm) + ".</p>";
     else {
       const { rest, tamanhos } = tamanhosDoCiclo(pessoa, ciclo, st);
@@ -531,6 +531,8 @@
     const pinta = (ini, fim, cls) => { for (let d = ini; d <= fim; d = calc.addDias(d, 1)) marca[d] = cls; };
     // da menor prioridade para a maior: quem vem depois pinta por cima
     if (o.lib.primeiraSegunda > ciclo.inicio) pinta(ciclo.inicio, calc.addDias(o.lib.primeiraSegunda < ciclo.fim ? o.lib.primeiraSegunda : calc.addDias(ciclo.fim, 1), -1), "antes");
+    const fa = F.fimDeAno(ciclo);
+    pinta(fa.inicio, fa.fim, "fimano");
     o.semanas.forEach((s) => pinta(s.inicio, s.fim, "col"));
     (o.reservas || []).filter((r) => !r.bloqueio).forEach((r) => pinta(r.inicio, r.fim, "res"));
     (o.reservas || []).filter((r) => r.bloqueio).forEach((r) => pinta(r.inicio, r.fim, "blq"));
@@ -546,7 +548,7 @@
       h += "</div></div>";
     }
     return h + '</div><div class="fe-legenda"><span><i class="meu"></i>seus períodos</span><span><i class="res"></i>reservado na equipe</span><span><i class="blq"></i>bloqueado pela liderança</span>' +
-      '<span><i class="col"></i>semanas coletivas</span><span><i class="antes"></i>antes da primeira data possível</span></div>';
+      '<span><i class="col"></i>semanas coletivas</span><span><i class="fimano"></i>fim de ano: só a semana coletiva</span><span><i class="antes"></i>antes da primeira data possível</span></div>';
   }
   /** Lê as escolhas do bloco para o estado (trocar de ciclo ou de divisão limpa o que dependia disso) */
   function lerBloco(f, d) {
