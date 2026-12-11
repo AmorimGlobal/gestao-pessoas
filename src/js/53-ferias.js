@@ -18,6 +18,11 @@
    úteis (sem o passo do RH); os períodos começam sempre numa segunda-feira; a liderança
    bloqueia períodos de alta demanda; a semana coletiva é uma preferência, e no empate tem
    prioridade quem tem mais tempo de contrato. O day off segue o fluxo de 04/11.
+   Desde 11/12/2026 (pedidos do RH): o day off segue o mesmo fluxo das férias, direto para a
+   liderança direta, e as regras dele travam o pedido ("as regras estão garantidas pelo app");
+   a semana de férias coletivas vai só para o RH, que aprova sem o passo da liderança (o pedido de
+   quem é do RH já nasce aprovado); e o RH registra a escala do ano de uma vez (escalaColetiva,
+   planoDaEscala, tela Semanas coletivas). O nome na tela é "Políticas de Ausências Programadas".
    Funções puras (Node + navegador): test/ferias.test.js.
    ===================================================================================== */
 (function (raiz, fabrica) {
@@ -51,7 +56,8 @@
 
   /** A política, como o RH escreveu (a pessoa lê antes de pedir) */
   const POLITICA = {
-    // o fluxo do day off (política de 04/11/2026): o RH autoriza, depois a liderança valida
+    // o fluxo do day off da política de 04/11/2026 (o RH autoriza, depois a liderança valida). Desde 11/12/2026 o day off
+    // segue o "Como solicitar" das férias; este fluxo fica para os pedidos antigos e para quem não tem liderança direta.
     fluxo: [
       ["Abrir a solicitação", "Peça aqui no app, com o tipo de solicitação, o período desejado e a justificativa, quando necessário. O pedido vai para o RH e para a sua liderança direta. O e-mail para " + EMAIL_RH + " com cópia para a liderança, que a política pede, sai pronto para enviar pela sua caixa do Bitrix."],
       ["O RH autoriza", "O RH verifica se você tem direito ao período solicitado e se o time tem cobertura para essa data."],
@@ -92,8 +98,8 @@
       "Um dia de folga remunerada: no mês do seu aniversário, por desempenho (metas superadas ou contribuições de alto impacto, validadas pelo RH depois da avaliação anual) ou em campanhas institucionais.",
       "Não pode ser no dia anterior nem no dia seguinte a um feriado, nem logo antes ou logo depois das suas férias.",
       "O de aniversário vale durante o mês do aniversário e expira no último dia do mês. O de desempenho vale por até 3 meses a partir do anúncio.",
-      "A aprovação do RH e da sua liderança é obrigatória antes de usar.",
-      "Peça com pelo menos 30 dias de antecedência. O RH responde em até 3 dias úteis, e a liderança confirma em até 2 dias úteis depois da aprovação do RH.",
+      "A validação da sua liderança direta é obrigatória antes de usar.",
+      "Peça com pelo menos 30 dias de antecedência. O app confere as regras, e a sua liderança direta valida em até 2 dias úteis.",
     ],
     "Pausa contratual": [
       "Afastamento temporário, sem remuneração, para contratos PJ e de associação: para quando você precisa se ausentar por pouco tempo sem encerrar o contrato.",
@@ -297,7 +303,9 @@
     return itensDe(ctx).filter((p) => String(p.responsavel) === String(uid) && p.estagio !== "FAIL" && p.inicio && p.id !== excetoId);
   }
 
-  /** Quem pede: contrato, ingresso e cidade pelo Membros (quando o login lê), e o resto pelo perfil e pela estrutura do Bitrix */
+  /** Quem pede: contrato, ingresso e cidade pelo Membros (quando o login lê), e o resto pelo perfil e pela estrutura do Bitrix.
+      lideranca: quem valida (no grupo, a pessoa da configuração); liderancaDireta: a da estrutura, que vai na semana coletiva;
+      rh: a pessoa é do RH (a semana coletiva dela já nasce aprovada) */
   function dadosDaPessoa(ctx, uid) {
     const id = String(uid);
     const u = dom.pessoa(ctx, id);
@@ -310,6 +318,8 @@
     return {
       id, nome: u.nome, email: u.email || "", contrato: (m && m.contrato) || "", ingresso: (m && m.ingresso) || "", registro: u.registro || "",
       sigla, aniversario: u.aniversario || "", lideranca: lid && lid !== id ? String(lid) : "", grupo,
+      liderancaDireta: lid0 && String(lid0) !== id ? String(lid0) : "",
+      rh: ((ctx.config && ctx.config.papeis && ctx.config.papeis.rh) || []).some((x) => idDe(x) === id),
     };
   }
 
@@ -416,13 +426,13 @@
       const colado = outros.find((x) => x.tipo === "Férias" && x.inicio && (fimDe(x) === diaUtilAnterior(inicio) || fimDe(x) === calc.addDias(inicio, -1) || x.inicio === diaUtilSeguinte(inicio) || x.inicio === calc.addDias(inicio, 1)));
       if (colado) fora.push("O day off não pode ser logo antes ou logo depois das férias (" + periodoCurto(colado) + ").");
       if (p.motivoDayOff === "Aniversário") {
-        if (!pessoa.aniversario) fora.push("O seu aniversário não está cadastrado no Bitrix, então o app não confere o mês. Cadastre em Perfil.");
+        if (!pessoa.aniversario) fora.push("O seu aniversário não está cadastrado no Bitrix, e o app precisa dele para conferir o mês. Cadastre em \"Meu aniversário\", na tela de Ausências Programadas.");
         else if (inicio.slice(5, 7) === pessoa.aniversario.slice(0, 2)) ok.push("No mês do seu aniversário.");
         else fora.push("O day off de aniversário vale só no mês do aniversário (" + calc.MESES_LONGOS[Number(pessoa.aniversario.slice(0, 2)) - 1] + ").");
         const outro = outros.find((x) => x.tipo === "Day off" && x.motivoDayOff === "Aniversário" && String(x.inicio || "").slice(0, 4) === ano);
         if (outro) fora.push("Já há um day off de aniversário em " + ano + " (" + calc.fmtDataAno(outro.inicio) + ").");
       }
-      if (p.motivoDayOff === "Desempenho") ok.push("O de desempenho vale por até 3 meses a partir do anúncio: o RH confere a data.");
+      if (p.motivoDayOff === "Desempenho") ok.push("O de desempenho vale por até 3 meses a partir do anúncio do RH: a sua liderança confere na validação.");
     }
 
     if (p.tipo === "Pausa contratual") {
@@ -433,6 +443,8 @@
 
     const junto = outros.find((x) => x.inicio && x.inicio <= fim && fimDe(x) >= inicio);
     if (junto) fora.push("Já há " + (junto.estagio === "SUCCESS" ? "uma ausência sua aprovada" : "um pedido seu em andamento") + " nesse período (" + nomeDoPedido(junto) + ", " + periodoCurto(junto) + ").");
+    // o day off vai direto para a liderança desde 11/12/2026 ("as regras estão garantidas pelo app"): fora da regra, não sai
+    if (p.tipo === "Day off" && fora.length) return { erros: erros.concat(fora), fora: [], ok, dias };
     if (fora.length && !texto(p.justificativa)) erros.push("Explique na justificativa os pontos fora da política.");
     return { erros, fora, ok, dias };
   }
@@ -462,12 +474,17 @@
   const CONFIRMADO_PELO_RH = "Confirmado junto com a aprovação do RH (a liderança direta é do RH).";
   const dataDe = (v) => String(v || "").slice(0, 10);
   /** Desde 25/11/2026 (texto do RH): as férias passam pela conferência automática e vão direto para a liderança direta.
-      Sem liderança direta no Bitrix, o RH decide. O day off segue o fluxo de 04/11: o RH autoriza, depois a liderança. */
-  const vaiDireto = (p) => !!p && p.tipo === "Férias";
-  /** A etapa em que o pedido nasce: "Aguardando a liderança" (férias com liderança direta) ou "Aguardando o RH" */
-  function estagioInicial(p, pessoa) { return pessoa && pessoa.lideranca && (vaiDireto(p) || pessoa.grupo) ? "AG_LIDERANCA" : "NEW"; }
-  /** O pedido foi direto para a liderança, sem passar pelo RH */
-  const semRH = (p) => ehPedido(p) && !p.rhDecisao && (p.estagio === "AG_LIDERANCA" || !!p.liderancaDecisao);
+      Desde 11/12/2026 o day off também ("é o mesmo fluxo"). Sem liderança direta no Bitrix, o RH decide. A semana de
+      férias coletivas vai só para o RH ("todas as solicitações dessa modalidade vão diretamente pra mim"). */
+  const vaiDireto = (p) => !!p && (p.tipo === "Férias" || p.tipo === "Day off") && !ehColetiva(p);
+  /** A etapa em que o pedido nasce: "Aguardando a liderança" (com liderança direta), "Aguardando o RH" ou, na semana
+      coletiva de quem é do RH, já "Aprovada" */
+  function estagioInicial(p, pessoa) {
+    if (ehColetiva(p)) return pessoa && pessoa.rh ? "SUCCESS" : "NEW";
+    return pessoa && pessoa.lideranca && (vaiDireto(p) || pessoa.grupo) ? "AG_LIDERANCA" : "NEW";
+  }
+  /** O pedido foi direto para a liderança, sem passar pelo RH (a semana coletiva nunca: é do RH) */
+  const semRH = (p) => ehPedido(p) && !ehColetiva(p) && !p.rhDecisao && (p.estagio === "AG_LIDERANCA" || !!p.liderancaDecisao);
   /** O RH responde em até 3 dias úteis (5 na pausa contratual), contados do pedido */
   function prazoRH(ctx, p) { return calc.addDiasUteis(dataDe(p.criadoEm) || ctx.hoje, (PRAZOS[p.tipo] || PRAZOS["Férias"]).rh, dom.feriadosDe(ctx, "SP")); }
   /** A liderança confirma em até 2 dias úteis (5 na pausa) depois da aprovação do RH, ou do pedido, quando ele vai direto para ela */
@@ -479,16 +496,18 @@
   function situacao(ctx, p) {
     if (p.estagio === "SUCCESS") return { texto: ehPedido(p) ? "Aprovado" : "Registrada pelo RH", cor: "verde" };
     if (p.estagio === "FAIL") return p.canceladaEm ? { texto: "Cancelado", cor: "cinza" } : { texto: p.liderancaDecisao === "Recusada" ? "Devolvido pela liderança" : "Devolvido pelo RH", cor: "cinza" };
-    if (p.estagio === "AG_LIDERANCA") { const pz = prazoLideranca(ctx, p); return { texto: "Aguardando a liderança", cor: pz && calc.atrasado(pz, ctx.hoje) ? "vermelho" : "ambar", prazo: pz }; }
+    // a semana coletiva que ficou com a liderança antes de 11/12/2026 aguarda o RH
+    if (p.estagio === "AG_LIDERANCA" && !ehColetiva(p)) { const pz = prazoLideranca(ctx, p); return { texto: "Aguardando a liderança", cor: pz && calc.atrasado(pz, ctx.hoje) ? "vermelho" : "ambar", prazo: pz }; }
     const pz = prazoRH(ctx, p);
     return { texto: "Aguardando o RH", cor: calc.atrasado(pz, ctx.hoje) ? "vermelho" : "azul", prazo: pz };
   }
   const recentes = (lista) => lista.slice().sort((a, b) => (String(a.criadoEm) < String(b.criadoEm) ? 1 : -1));
   const doApp = (ctx) => itensDe(ctx);
-  /** Aguardando o RH, do mais antigo (o prazo vence antes) ao mais novo */
-  function paraRH(ctx) { return recentes(doApp(ctx).filter((p) => p.estagio === "NEW")).reverse(); }
-  /** Aguardando a confirmação desta liderança */
-  function paraLideranca(ctx, uid) { return recentes(doApp(ctx).filter((p) => p.estagio === "AG_LIDERANCA" && String(p.lideranca) === String(uid))).reverse(); }
+  /** Aguardando o RH, do mais antigo (o prazo vence antes) ao mais novo: também a semana coletiva que ficou com a liderança */
+  const comRHAgora = (p) => p.estagio === "NEW" || (ehColetiva(p) && p.estagio === "AG_LIDERANCA");
+  function paraRH(ctx) { return recentes(doApp(ctx).filter(comRHAgora)).reverse(); }
+  /** Aguardando a confirmação desta liderança (a semana coletiva não: é do RH) */
+  function paraLideranca(ctx, uid) { return recentes(doApp(ctx).filter((p) => p.estagio === "AG_LIDERANCA" && !ehColetiva(p) && String(p.lideranca) === String(uid))).reverse(); }
   /** Os pedidos e as ausências que a pessoa enxerga, em qualquer etapa: o RH, todos; a liderança e a coordenação, os da
       equipe, os em que é a liderança direta e os seus; o membro, os seus */
   function pedidosVisiveis(ctx, uid, visao) {
@@ -499,10 +518,11 @@
     return doApp(ctx).filter((p) => String(p.responsavel) === id || String(p.lideranca) === id || equipe[String(p.responsavel)]);
   }
   /** Quem decide este pedido agora: "rh" (aguardando o RH, e quem vê é do RH), "lideranca" (aguardando a liderança direta)
-      ou "". Ninguém decide o próprio pedido. */
+      ou "". Ninguém decide o próprio pedido. A semana coletiva é só do RH, também a que ficou com a liderança. */
   function decisorDoPedido(ctx, uid, rh, p) {
     const id = String(uid);
     if (!p || String(p.responsavel) === id) return "";
+    if (ehColetiva(p)) return comRHAgora(p) && rh ? "rh" : "";
     if (p.estagio === "NEW" && rh) return "rh";
     if (p.estagio === "AG_LIDERANCA" && String(p.lideranca) === id) return "lideranca";
     return "";
@@ -562,13 +582,55 @@
     return { ok: false, texto: conta + ", mais que a metade (" + cabem + "). No empate, a prioridade é de quem tem mais tempo de contrato: " + escolheram.slice(0, cabem).map((u) => dom.pessoa(ctx, u).nome).join(", ") };
   }
 
+  /* ---------------- a escala das semanas coletivas pelo RH (pedido do RH de 11/12/2026) ----------------
+     "Nesse ano como já fizemos a escala, consegue liberar para que eu coloque o período de todos? Apenas para já aparecer
+     na agenda da equipe." O RH marca a semana de cada pessoa numa lista só: cada uma vira um item já aprovado, registrado
+     pelo RH (sem regrasLidasEm), e os pedidos de semana coletiva em andamento são aprovados com a semana marcada. */
+  /** O calendário da escala: o do dia, ou o seguinte depois que a semana do Ano-Novo dele passou */
+  function cicloDaEscala(hoje) {
+    const c = cicloDe(hoje);
+    return hoje > semanasColetivas(c)[1].fim ? proximoCiclo(c) : c;
+  }
+  /** Quem entra na escala: as pessoas da empresa com departamento no Bitrix, menos quem saiu do app (todos os itens dela
+      em Membros encerrados ou arquivados) */
+  function pessoasDaEscala(ctx) {
+    const temItem = {}, ativo = {};
+    ((ctx.registros && ctx.registros.membros) || []).forEach((m) => { temItem[m.responsavel] = true; if (["SUCCESS", "FAIL"].indexOf(m.estagio) < 0) ativo[m.responsavel] = true; });
+    return (ctx.usuarios || []).filter((u) => (u.departamentos || []).length && (!u.tipo || u.tipo === "employee") && (!temItem[u.id] || ativo[u.id]));
+  }
+  /** Uma linha por pessoa, por nome: a semana coletiva que ela já tem no calendário (registrada ou pedida).
+      -> [{uid, nome, area, lideranca, item, semana (1, 2 ou 0), pendente}] */
+  function escalaColetiva(ctx, ciclo) {
+    const semanas = semanasColetivas(ciclo);
+    return pessoasDaEscala(ctx).map((u) => {
+      const uid = String(u.id);
+      const item = coletivaDoCiclo(ctx, uid, ciclo);
+      const s = item ? semanas.find((x) => x.inicio === item.inicio) : null;
+      return { uid, nome: u.nome, area: dom.areaDaPessoa(ctx, uid).nome, lideranca: dadosDaPessoa(ctx, uid).liderancaDireta,
+        item, semana: s ? s.n : 0, pendente: !!item && item.estagio !== "SUCCESS" };
+    }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+  /** O que salvar. escolhas = { uid: 1 | 2 } (sem escolha, nada muda). Pessoa sem semana: criar; pedido em andamento:
+      aprovar, com a semana marcada; semana já aprovada e trocada: mudar. -> { criar: [{uid, semana}], aprovar, mudar: [{item, semana}] } */
+  function planoDaEscala(linhas, escolhas) {
+    const plano = { criar: [], aprovar: [], mudar: [] };
+    (linhas || []).forEach((l) => {
+      const n = Number((escolhas || {})[l.uid]) || 0;
+      if (n !== 1 && n !== 2) return;
+      if (!l.item) plano.criar.push({ uid: l.uid, semana: n });
+      else if (l.pendente) plano.aprovar.push({ item: l.item, semana: n });
+      else if (n !== l.semana) plano.mudar.push({ item: l.item, semana: n });
+    });
+    return plano;
+  }
+
   /* ---------------- e-mails ---------------- */
   /** O e-mail que abre a solicitação: para o RH, com cópia para a liderança direta (fluxo da política) */
   function emailDoPedido(ctx, p, pessoa, opcoes) {
     const lid = pessoa.lideranca ? dom.pessoa(ctx, pessoa.lideranca) : null;
     const corpo = [
       "Olá, RH" + (lid ? " e " + primeiroNome(lid.nome) : "") + ",", "",
-      "Solicito " + { "Férias": "férias", "Day off": "um day off", "Pausa contratual": "uma pausa contratual" }[p.tipo] + ", conforme as Políticas de Férias e Ausências.", "",
+      "Solicito " + { "Férias": "férias", "Day off": "um day off", "Pausa contratual": "uma pausa contratual" }[p.tipo] + ", conforme as Políticas de Ausências Programadas.", "",
       "Tipo: " + p.tipo + (p.tipo === "Day off" && p.motivoDayOff ? " (" + p.motivoDayOff.toLowerCase() + ")" : ""),
     ];
     // o pedido de férias pode levar a semana de férias coletivas e os dois períodos juntos (06/11/2026)
@@ -606,6 +668,7 @@
     ehBloqueio, bloqueiosDe, bloqueiosVisiveis,
     registradas, visiveisPara, proximas,
     ehPedido, CONFIRMADO_PELO_RH, vaiDireto, estagioInicial, semRH, prazoRH, prazoLideranca, situacao, paraRH, paraLideranca, pedidosVisiveis, decisorDoPedido,
+    cicloDaEscala, pessoasDaEscala, escalaColetiva, planoDaEscala,
     emailDoPedido, textoDoEmail, corpoHtml, escolherRemetente,
   };
 });

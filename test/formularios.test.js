@@ -27,7 +27,7 @@ function vagaCompleta() {
     UF_CRM_RV_MOTIVO: "Aumento de demanda operacional", UF_CRM_RV_ALTERN: ["Automação", "Priorização de demandas"],
     UF_CRM_RV_RISCO_REC: "Médio", UF_CRM_RV_RISCO_CLI: "Alto", UF_CRM_RV_RISCO_OPE: "Médio", UF_CRM_RV_RISCO_PRJ: "Baixo", UF_CRM_RV_RISCO_SOB: "Alto", UF_CRM_RV_RISCO_TRN: "Médio", UF_CRM_RV_RISCO_OUT: "",
     UF_CRM_RV_ATIVIDADE: "Pareceres de elegibilidade e acompanhamento dos protocolos.", UF_CRM_RV_COMP_TEC: "Direito migratório; inglês avançado.",
-    UF_CRM_RV_COMP_COMP: [], UF_CRM_RV_PERFIL: F.VAGA.secoes[3].campos[4].opcoes[3], UF_CRM_RV_EXPERIEN: "", UF_CRM_RV_FIT: "", UF_CRM_RV_DATA_ENT: "2026-12-01",
+    UF_CRM_RV_COMP_COMP: [], UF_CRM_RV_PERFIS: [F.VAGA.secoes[3].campos[4].opcoes[3], F.VAGA.secoes[3].campos[4].opcoes[0]], UF_CRM_RV_EXPERIEN: "", UF_CRM_RV_FIT: "", UF_CRM_RV_DATA_ENT: "2026-12-01",
   };
 }
 
@@ -51,7 +51,11 @@ test("vaga: o formulário completo vira os campos do card, sem as respostas esco
   assert.deepEqual(campos.UF_CRM_RV_ALTERN, ["Automação", "Priorização de demandas"]);
   assert.equal(campos.UF_CRM_RV_RISCO_OUT, undefined);
   assert.equal(campos.UF_CRM_RV_COMP_COMP, undefined);
-  assert.match(campos.UF_CRM_RV_PERFIL, /^Analistas — detalhistas/);
+  // dois perfis (pedido do RH, 11/12/2026), no campo novo de várias escolhas
+  assert.equal(campos.UF_CRM_RV_PERFIL, undefined);
+  assert.equal(campos.UF_CRM_RV_PERFIS.length, 2);
+  assert.match(campos.UF_CRM_RV_PERFIS[0], /^Analistas — detalhistas/);
+  assert.match(campos.UF_CRM_RV_PERFIS[1], /^Executores — ativos/);
   assert.ok(Object.keys(campos).every((k) => /^UF_CRM_RV_/.test(k)));
   // as 32 perguntas do formulário 259, menos o e-mail (vem do login)
   assert.equal(F.campos(F.VAGA).filter((c) => /^UF_CRM_RV_/.test(c.codigo)).length, 31);
@@ -152,4 +156,26 @@ test("encerramento: o histórico vai para a timeline do card (planos embaixo, 1:
 test("o card recém-criado entra na lista da tela no formato do crm.deal.list", () => {
   const n = F.negocioLocal({ id: 321, titulo: "Encerramento · Igor Santos", estagio: "C79:NEW", agora: "2026-10-08T10:00:00Z", campos: { UF_CRM_OFF_MOTIVO: "Outro" }, origem: { sistema: "gestao-pessoas", id: "7" } });
   assert.deepEqual(n, { ID: "321", TITLE: "Encerramento · Igor Santos", STAGE_ID: "C79:NEW", DATE_CREATE: "2026-10-08T10:00:00Z", DATE_MODIFY: "2026-10-08T10:00:00Z", ORIGINATOR_ID: "gestao-pessoas", ORIGIN_ID: "7", UF_CRM_OFF_MOTIVO: "Outro" });
+});
+
+test("vaga: até dois perfis; sem o campo novo no portal, o primeiro vai no campo antigo e os dois num comentário", () => {
+  const perfil = F.campos(F.VAGA).find((c) => c.codigo === "UF_CRM_RV_PERFIS");
+  assert.equal(perfil.tipo, "multi");
+  assert.equal(perfil.maximo, 2);
+  assert.ok(F.faltando(F.VAGA, Object.assign(vagaCompleta(), { UF_CRM_RV_PERFIS: [] })).includes("UF_CRM_RV_PERFIS"), "ao menos um");
+  // a tela trava a terceira escolha; se vier, só as duas primeiras vão para o card
+  const op = perfil.opcoes;
+  const campos = F.camposDoNegocio(F.VAGA, Object.assign(vagaCompleta(), { UF_CRM_RV_PERFIS: [op[0], op[1], op[2]] }));
+  assert.deepEqual(campos.UF_CRM_RV_PERFIS, [op[0], op[1]]);
+  // portal sem o campo novo (falta o "Criar ou completar a estrutura")
+  const semCampo = F.perfisParaOCard(campos, { UF_CRM_RV_PERFIL: {} });
+  assert.equal(semCampo.campos.UF_CRM_RV_PERFIL, op[0]);
+  assert.equal(semCampo.campos.UF_CRM_RV_PERFIS, undefined);
+  assert.equal(semCampo.comentario, "[B]Perfis comportamentais marcados na solicitação[/B]\n- " + op[0] + "\n- " + op[1]);
+  assert.equal(campos.UF_CRM_RV_PERFIS.length, 2, "não mexe nos campos recebidos");
+  // um perfil só: vai no campo antigo, sem comentário
+  assert.equal(F.perfisParaOCard({ UF_CRM_RV_PERFIS: [op[2]] }, {}).comentario, "");
+  // com o campo novo, ou sem o mapa (demonstração), fica como está
+  assert.equal(F.perfisParaOCard(campos, { UF_CRM_RV_PERFIS: {} }).campos, campos);
+  assert.equal(F.perfisParaOCard(campos, null).campos, campos);
 });

@@ -131,7 +131,7 @@
           : l.s.acao === "agendar" ? '<button class="btn peq sec" data-acao="agendar-1a1" data-id="' + esc(l.cic.id) + '">' + icone("calendario", 14) + ' Agendar</button><button class="btn peq" data-acao="registrar-1a1" data-id="' + esc(l.cic.id) + '">Registrar O2O</button>'
           : l.s.acao === "registrar-1a1" || l.s.chave === "agendado" ? '<button class="btn peq ' + (l.s.chave === "agendado" ? "sec" : "") + '" data-acao="registrar-1a1" data-id="' + esc(l.cic.id) + '">Registrar O2O</button>' : "";
         return '<div class="item clicavel" data-rota="' + (l.cic ? "#/rotinas/ciclo/" + esc(l.cic.id) : "#/membro/" + esc(l.m.id)) + '">' + c.avatar(l.m, 34) +
-          '<div class="principal-item"><div class="t">' + esc(l.m.nome) + '</div><div class="d">' + (l.cic && l.cic.link1a1 ? esc(l.cic.link1a1) : esc(l.m.funcao || "")) + "</div></div>" +
+          '<div class="principal-item"><div class="t">' + esc(l.m.nome) + '</div><div class="d">' + (l.cic && l.cic.link1a1 ? esc(l.cic.link1a1) : esc(dom.soFuncao(l.m.funcao))) + "</div></div>" +
           '<div class="lado">' + (l.s ? c.tag(l.s.texto, l.s.cor) + (l.s.prazo && l.s.cor !== "azul" && l.s.cor !== "verde" ? c.prazo(l.s.prazo) : "") : "") + btn + "</div></div>";
       }).join("") + "</div>" : c.vazio("Nenhum membro ativo na equipe. Membros em onboarding entram no O2O no trimestre seguinte ao Dia 90.")) + "</div>";
   }
@@ -167,7 +167,7 @@
     const acoes = (podeEditar ? '<button class="btn sec" data-acao="editar-mensal" data-id="' + esc(r.id) + '">Editar</button>' : '<button class="btn sec" data-acao="adendo" data-chave="mensal" data-id="' + esc(r.id) + '">Adicionar adendo</button>') +
       c.botaoExcluir("mensal", r, { volta: "#/membro/" + m.id + "/mensal", descricao: "o 1:1 de " + calc.fmtDataAno(r.data) + " de " + m.nome });
     return c.voltar("#/membro/" + esc(m.id) + "/mensal", "1:1 de " + primeiroNome(m.nome)) +
-      '<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">' + c.pessoa(m, esc(m.funcao || ""), 40) + '<div style="margin-left:auto;display:flex;gap:8px">' + acoes + "</div></div>" +
+      '<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">' + c.pessoa(m, esc(dom.soFuncao(m.funcao)), 40) + '<div style="margin-left:auto;display:flex;gap:8px">' + acoes + "</div></div>" +
       mensalHtml(r) + '<p class="muted" style="font-size:12px;margin-top:16px">' + icone("cadeado", 13) + " " + (podeEditar ? "Editável por 48 horas depois de registrado." : "Somente leitura: o prazo de 48 horas para edição terminou. Correções entram como adendo, com justificativa.") + "</p></div>";
   }
   function formMensal(r, membroId) {
@@ -234,7 +234,7 @@
     const podeEditar = f.estagio === "NEW" && dom.editavel(f.criadoEm, ui.agoraISO());
     const ate = f.criadoEm ? new Date(Date.parse(f.criadoEm) + 48 * 3600 * 1000) : null;
     return c.voltar("#/membro/" + esc(m.id) + "/feedbacks", "Feedbacks de " + primeiroNome(m.nome)) +
-      '<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">' + c.pessoa(m, esc(m.funcao || ""), 40) + '<div style="margin-left:auto;display:flex;gap:8px">' +
+      '<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">' + c.pessoa(m, esc(dom.soFuncao(m.funcao)), 40) + '<div style="margin-left:auto;display:flex;gap:8px">' +
       (podeEditar ? '<button class="btn sec" data-acao="editar-feedback" data-id="' + esc(f.id) + '">Editar</button>' : '<button class="btn sec" data-acao="adendo" data-chave="feedbacks" data-id="' + esc(f.id) + '">Adicionar adendo</button>') +
       c.botaoExcluir("feedbacks", f, { volta: "#/membro/" + m.id + "/feedbacks", descricao: "o feedback de " + String(f.tipo || "").toLowerCase() + " de " + calc.fmtDataAno(f.data) + " de " + m.nome }) + "</div></div>" +
       feedbackHtml(f, false) + '<p class="muted" style="font-size:12px;margin-top:16px">' + icone("cadeado", 13) + " " +

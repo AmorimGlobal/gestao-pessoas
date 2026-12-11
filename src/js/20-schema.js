@@ -647,6 +647,21 @@
     ["UF_CRM_PR_RH_OBS", "Promoção: comentário do RH", "texto"],
     ["UF_CRM_PR_VIGENCIA", "Promoção: vale a partir de", "data"],
   ].map(([codigo, rotulo, tipo, ajuda]) => ({ codigo, rotulo, tipo, ajuda: ajuda || "" }));
+  /* ---------------- Solicitação de Contratação: o campo que o próprio app cria (11/12/2026) ----------------
+     O RH pediu para marcar até dois perfis comportamentais na vaga. O campo de lista do card (UF_CRM_RV_PERFIL, do antigo
+     formulário CRM 259) é de uma escolha só, e o Bitrix não deixa mudar isso depois de criado. O "Criar ou completar a
+     estrutura" cria este, de várias escolhas e com as mesmas opções, e o põe no layout do card no lugar do antigo
+     (substitui). Os textos das opções são os do formulário: o app grava pelo texto. */
+  const PERFIS_VAGA = [
+    "Executores — ativos, competitivos, otimistas e dinâmicos. Gostam de desafios, liderança e assumir riscos; não gostam de processos lentos e falta de autonomia",
+    "Comunicadores — falantes, adaptáveis e ativos. Gostam de falta de rotina, autonomia e trabalho em equipe; não gostam de rigidez, monotonia e falta de reconhecimento",
+    "Planejadores — calmos, prudentes e com muito autocontrole. Gostam de rotina, planejamento e ajudar os outros; não gostam de falta de disciplina e improvisos",
+    "Analistas — detalhistas, precisos, cautelosos e críticos. Gostam de perfeição, métodos e ambientes calmos; não gostam de pressão, falta de garantia e falta de segurança",
+  ];
+  const CAMPOS_VAGA_APP = [
+    { codigo: "UF_CRM_RV_PERFIS", rotulo: "Perfil comportamental (até dois)", tipo: "lista", multiplo: true, opcoes: PERFIS_VAGA, substitui: "UF_CRM_RV_PERFIL", ajuda: "" },
+  ];
+
   /** Seções do card do funil de vagas para as promoções (o layout do card só mostra o que está nele) */
   const SECOES_PROMOCAO = [
     { name: "user_prpedido", title: "Promoção: pedido e proposta", campos: ["UF_CRM_PR_MEMBRO", "UF_CRM_PR_SOLICIT", "UF_CRM_PR_COORD", "UF_CRM_PR_ATUAL", "UF_CRM_PR_NIVEL_ATU",
@@ -699,7 +714,7 @@
   }
 
   return {
-    COR, PREFIXO_TITULO, SOLUCAO, OPCOES, PROCESSOS, ENTITY_TYPE_NEGOCIO, CAMPOS_PROMOCAO, SECOES_PROMOCAO,
+    COR, PREFIXO_TITULO, SOLUCAO, OPCOES, PROCESSOS, ENTITY_TYPE_NEGOCIO, CAMPOS_PROMOCAO, SECOES_PROMOCAO, PERFIS_VAGA, CAMPOS_VAGA_APP,
     nomeCampo, camelDoCampo, codigoCampo, processo, tituloProcesso, tipoPorTitulo, processosRepetidos,
   };
 });

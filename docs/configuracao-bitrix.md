@@ -151,6 +151,14 @@ Quem tem mais de uma função soma as permissões, então a liderança continua 
 
 A Liderança confirma pedidos da equipe, por isso precisa de **Editar** nesta tabela, além de Ler. Use "Departamento e subdepartamentos" para cobrir quem chefia uma área com setores abaixo.
 
+**Aplicado em 09/12/2026, pelo console do navegador.** As tabelas ficam na seção própria "Gestão de Pessoas" da tela de Permissões de acesso, separada das funções do CRM, e ela não tinha nenhuma função: só os administradores acessavam as tabelas. O REST não tem método para isso. O script do console chama a mesma ação da tela (`BX.ajax.runComponentAction('bitrix:crm.config.perms.v2', 'save', …)`) e criou 5 funções: Membros (a empresa inteira, pelo nó raiz do organograma), Liderança, Coordenação, RH e "Ausências: quem valida o grupo". Diferenças em relação às tabelas acima:
+- **Liderança com "Departamento e subdepartamentos"** nos registros, e não "Do departamento". Nos setores sem chefe (Relacionamento, SDR...), a equipe fica num subdepartamento.
+- **Na tabela Membros, a Liderança e a Coordenação só leem e editam.** Não criam nem excluem: quem cria é a sincronização, e quem arquiva é o RH.
+- **Em Férias e ausências, a função Membros só move o pedido para "Recusada ou cancelada"** (cancelar). Também não edita pedidos aprovados nem cancelados.
+- **"Mover para a etapa" vem "Negar acesso" numa função nova.** Toda função que edita precisa de "Para qualquer etapa", senão a gravação que troca a etapa é recusada.
+
+Liderança, Coordenação e RH são listas de pessoas. Quem passar a liderar alguém precisa entrar na função pela tela.
+
 **O RH precisa de "Todos" mesmo.** O app lê os registros com o login de quem usa. Com "Do departamento", a pessoa do RH só enxerga o próprio setor, e em "Ver como outra pessoa" a equipe da liderança escolhida aparece vazia. Foi o que aconteceu em 28/10/2026. Desde 29/10/2026 o app avisa o RH e o administrador no topo da tela quando a permissão esconde registros: ele compara o que o login leu com o total do processo, contado no servidor por `api/contagem.js`, com o mesmo `BITRIX_WEBHOOK_URL` e `GP_AVISAR_IDS`.
 
 Mais três permissões:
@@ -804,3 +812,27 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
     - A semana coletiva continua valendo. O day off e o registro direto do RH não entram. As férias já registradas nesse período continuam como estão.
     - O calendário do formulário mostra essas semanas riscadas.
 12. **Campos sim/não gravados como "N" (achado em 08/12/2026):** o app gravava 1/0, e o `crm.item.*` só aceita "Y"/"N": todo "sim" ficava "N". Uma semana coletiva pedida pelo app (pedido #21, 28/12 a 01/01) e o teste #3 ficaram gravados como férias comuns, e o formulário passou a contar esses 5 dias como parte dos 23 ("Você já pediu os 23 dias"), sem mostrar a escolha da data. Afetava também o "Ocultar o aniversário" (Membros), o "Registro retroativo" (Feedbacks), o "Período bloqueado pela liderança" e o "Considera" (Feriados). Agora `escreverValor` grava "Y"/"N". O que foi gravado antes continua "N" no portal e precisa ser marcado de novo.
+
+## 19. Pedidos do RH de 11/12/2026
+
+1. **Solicitação de vaga: até dois perfis comportamentais.** A pergunta "Qual perfil tem as características mais compatíveis..." aceita marcar um ou dois perfis; marcados dois, os outros ficam desabilitados.
+   - O campo antigo `UF_CRM_RV_PERFIL` é de um valor só, e o Bitrix não deixa trocar isso depois de criado. Por isso há um campo novo, `UF_CRM_RV_PERFIS` (lista múltipla, em caixas), que o provisionamento cria e põe no card do funil 77 no lugar do antigo.
+   - **Falta no portal:** um administrador roda Configuração → "Criar ou completar a estrutura". Até lá, o app grava o primeiro perfil no campo antigo e manda os dois num comentário da timeline do card ("Perfis comportamentais marcados na solicitação").
+2. **Solicitação de promoção:**
+   - Só a coordenação pede, e só para os membros que ela coordena (`dom.membrosParaPromover`). Como quem pede já é a coordenação, o card vai direto ao RH. A liderança direta não vê mais o botão; os pedidos antigos continuam na lista.
+   - A introdução do formulário é o texto do RH.
+   - Saiu a pergunta do reajuste salarial. Os campos `UF_CRM_PR_REMUN` e `UF_CRM_PR_REAJUSTE` ficam no portal, e o detalhe do pedido só mostra a linha "Reajuste salarial" nos pedidos antigos que têm a resposta.
+3. **Ficha do membro (Onboarding):** as listas de Supervisão (a Bússola) e Colega de trabalho (o Mapa) mostram só as pessoas da área do membro, sem ele. A área é o primeiro nível abaixo da raiz da estrutura do Bitrix (`dom.areaDaPessoa`, o mesmo dos "colegas da área" da Revisão de Progresso). Um nome já salvo de outra área continua na lista. Sem área (pessoa na raiz ou sem departamento), a lista mostra todos.
+4. **Legenda do membro só com a função:** onde o cadastro tem "Setor · Função" (por exemplo, "Vendas e Customer Success · SDR"), a tela mostra só a função ("SDR"): Minha equipe, card e dossiê do membro, Feedbacks e Movimentações (`dom.soFuncao`). O campo no Membros continua com o texto inteiro.
+5. **"Modelo de contrato" saiu do card do membro e do dossiê.** Continua em "Editar cadastro", porque as regras de férias usam o contrato.
+6. **Ausências Programadas:**
+   - **Título:** "Políticas de Ausências Programadas" (a política na tela e o e-mail do pedido).
+   - **Day off direto para a liderança:** o mesmo fluxo das férias (`F.estagioInicial`). Nasce em "Aguardando a liderança" e a liderança direta valida em até 2 dias úteis. Sem liderança direta no Bitrix, vai ao RH. O pedido que já estava em "Aguardando o RH" segue com o RH.
+   - **As regras do day off travam o pedido:** fora da regra (colado a feriado ou às férias, fora do mês do aniversário, segundo day off de aniversário no ano, antecedência curta), o pedido não sai, nem com justificativa. O formulário mostra o ponto e "O day off só sai dentro das regras", e a justificativa virou "Observação para a liderança" (opcional).
+   - **Semana de férias coletivas só com o RH:** nasce em "Aguardando o RH", com a liderança da estrutura no item (no grupo que não tira férias junto, também não vai para quem valida o grupo). A de quem é do RH (Configuração → Papéis) já nasce aprovada. A semana coletiva que estava em "Aguardando a liderança" passa a aguardar o RH: a liderança não decide mais e só recebe o aviso no sino quando o RH aprova ou devolve.
+   - **Semanas coletivas** (botão no alto de Ausências Programadas, só na visão RH; `#/ferias/coletivas`): uma linha por pessoa com departamento no Bitrix, menos quem saiu do app, com busca e filtros por área e por semana. O RH marca a semana do Natal ou a do Ano-Novo (ou "Marcar todas" para quem está sem semana) e clica em "Salvar a escala":
+     - quem não tem semana ganha um item já aprovado, registrado pelo RH (sem aviso do Bitrix; a pessoa e a liderança veem no sino do app);
+     - um pedido de semana coletiva em andamento é aprovado com a semana marcada, e a pessoa recebe o aviso;
+     - uma semana já aprovada e trocada muda de data, e a pessoa recebe o aviso.
+     O calendário é o do ano até a semana do Ano-Novo passar; depois, o seguinte. Para tirar uma semana registrada, o RH abre a ausência e exclui. Se a gravação parar no meio, salvar de novo grava só o que faltou.
+   - **Saldo de pausa remunerada:** a semana coletiva não desconta do saldo que o RH informou, que é o que resta dos 23 dias (a lista de 01/12/2026 trazia 7, 8, 15 e 16). Nos anos de contrato (30 dias), ela continua contando. A semana coletiva sozinha pela frente não faz a situação virar "Férias agendadas"; durante ela, a pessoa aparece "De férias".

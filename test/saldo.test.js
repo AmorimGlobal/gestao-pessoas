@@ -180,3 +180,20 @@ test("a situação de cada pessoa (pedido do RH de 08/12/2026): agendou e não t
     ferias("54", "2027-03-01", "2027-03-07", 7, { responsavel: "1" }),
   ]).codigo, "aConferir");
 });
+
+test("a semana coletiva (11/12/2026) não desconta do saldo do RH, que é o resto dos 23 dias, e sozinha não é \"Férias agendadas\"", () => {
+  // a escala de fim de ano que o RH registra depois da conferência de 01/12/2026
+  const coletiva = ferias("60", "2026-12-21", "2026-12-25", 5, { coletiva: true, criadoEm: "2026-12-11T10:00:00-03:00" });
+  const s = S.saldos(ARIEL, [coletiva], "2026-12-11");
+  assert.deepEqual(s.map((c) => [c.origem, c.usados, c.restantes]), [["rh", 0, 7], ["contrato", 0, 30], ["contrato", 0, 30]]);
+  // as férias comuns registradas depois da conferência continuam descontando do saldo do RH
+  const comum = ferias("61", "2027-01-11", "2027-01-15", 5, { criadoEm: "2026-12-11T10:00:00-03:00" });
+  assert.deepEqual(S.saldos(ARIEL, [coletiva, comum], "2026-12-11").map((c) => c.usados), [5, 0, 0]);
+  // a situação: só a semana coletiva pela frente, "Férias pendentes"; durante ela, "De férias"; com outras férias, "Férias agendadas"
+  const sit = (lista, hoje) => S.situacao(ARIEL, lista, hoje);
+  assert.equal(sit([coletiva], "2026-12-11").codigo, "pendentes");
+  assert.equal(sit([coletiva], "2026-12-22").codigo, "deFerias");
+  const ag = sit([coletiva, comum], "2026-12-11");
+  assert.equal(ag.codigo, "agendadas");
+  assert.deepEqual(ag.proximas.map((p) => p.inicio), ["2026-12-21", "2027-01-11"]);
+});

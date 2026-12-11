@@ -376,3 +376,26 @@ test("início das cobranças (pedido do RH, 07/12/2026): nada com prazo em 2026 
   // "" desliga pela configuração
   assert.equal(dom.obrigacoesDesde(ctxDe("2026-12-07", Object.assign({}, cfg, { obrigacoesDesde: "" }))), "");
 });
+
+test("área da pessoa (pedido do RH, 11/12/2026): a Ficha mostra só a área do membro; a legenda mostra só a função", () => {
+  const ctx = contexto("3");
+  // Ana (Imigração, dentro de Soluções): a área é Soluções, a mesma dos "colegas da área" da Revisão
+  assert.deepEqual(dom.areaDaPessoa(ctx, "100"), { id: "10", nome: "Soluções", raiz: false });
+  const daArea = dom.pessoasDaArea(ctx, "100").map((u) => u.id).sort();
+  assert.ok(!daArea.includes("100"), "a própria pessoa fica de fora");
+  assert.ok(daArea.includes("2") && daArea.includes("3") && daArea.includes("110") && daArea.includes("123"), "a coordenação, a liderança e as outras equipes da área");
+  assert.ok(!daArea.includes("6") && !daArea.includes("1"), "o RH (outra área) e a CEO (na empresa) ficam fora");
+  assert.equal(daArea.length, 16);
+  // na própria empresa, sozinha na área ou sem estrutura: não dá para recortar, a tela mostra todos
+  assert.equal(dom.areaDaPessoa(ctx, "1").raiz, true);
+  assert.equal(dom.pessoasDaArea(ctx, "1"), null);
+  assert.equal(dom.pessoasDaArea(ctx, "6"), null);
+  assert.equal(dom.pessoasDaArea(ctx, "999"), null);
+  // a legenda: sai o setor (o primeiro pedaço); sem "·", fica como está
+  assert.equal(dom.soFuncao("Vendas e Customer Success · SDR"), "SDR");
+  assert.equal(dom.soFuncao("Imigração EURO · Supervisora Adjunta · LMD"), "Supervisora Adjunta · LMD");
+  assert.equal(dom.soFuncao("Analista"), "Analista");
+  assert.equal(dom.soFuncao(" Marketing ·  "), "Marketing");
+  assert.equal(dom.soFuncao(""), "");
+  assert.equal(dom.soFuncao(undefined), "");
+});

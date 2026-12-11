@@ -14,10 +14,11 @@
    ===================================================================================== */
 (function (raiz, fabrica) {
   const m = fabrica(raiz.GP && raiz.GP.calc ? raiz.GP.calc : require("./10-calc.js"),
-    raiz.GP && raiz.GP.dominio ? raiz.GP.dominio : require("./50-dominio.js"));
+    raiz.GP && raiz.GP.dominio ? raiz.GP.dominio : require("./50-dominio.js"),
+    raiz.GP && raiz.GP.schema ? raiz.GP.schema : require("./20-schema.js"));
   if (typeof module === "object" && module.exports) module.exports = m;
   else { raiz.GP = raiz.GP || {}; raiz.GP.formularios = m; }
-})(typeof window !== "undefined" ? window : globalThis, function (calc, dom) {
+})(typeof window !== "undefined" ? window : globalThis, function (calc, dom, schema) {
   "use strict";
 
   // Opção só do app em "Riscos": a pergunta da Luciele é obrigatória e não tem "nenhum". Marcada, o campo fica vazio no card.
@@ -84,12 +85,10 @@
           opcoes: ["Comunicação Interpessoal", "Pensamento Analítico", "Influência e Persuasão", "Resolução de Problemas", "Orientação para Execução", "Atenção aos Detalhes",
             "Foco em Resultados", "Visão Estratégica", "Planejamento e Organização", "Tomada de Decisão", "Orientação ao Cliente", "Liderança (quando aplicável)", "Outro"] },
         { codigo: "UF_CRM_RV_COMP_OUT", rotulo: "Qual outra competência?", tipo: "texto", obrigatorio: true, se: { campo: "UF_CRM_RV_COMP_COMP", inclui: "Outro" } },
-        { codigo: "UF_CRM_RV_PERFIL", rotulo: "Qual perfil tem as características mais compatíveis com o profissional que desempenhará esta função?", tipo: "escolha", obrigatorio: true, empilhado: true, opcoes: [
-          "Executores — ativos, competitivos, otimistas e dinâmicos. Gostam de desafios, liderança e assumir riscos; não gostam de processos lentos e falta de autonomia",
-          "Comunicadores — falantes, adaptáveis e ativos. Gostam de falta de rotina, autonomia e trabalho em equipe; não gostam de rigidez, monotonia e falta de reconhecimento",
-          "Planejadores — calmos, prudentes e com muito autocontrole. Gostam de rotina, planejamento e ajudar os outros; não gostam de falta de disciplina e improvisos",
-          "Analistas — detalhistas, precisos, cautelosos e críticos. Gostam de perfeição, métodos e ambientes calmos; não gostam de pressão, falta de garantia e falta de segurança",
-        ] },
+        // até dois perfis (pedido do RH de 11/12/2026), no campo de várias escolhas que o app cria (20-schema.js, CAMPOS_VAGA_APP).
+        // Sem ele no portal, o envio grava o primeiro no campo antigo, de uma escolha, e os dois num comentário do card (perfisParaOCard).
+        { codigo: "UF_CRM_RV_PERFIS", rotulo: "Qual perfil tem as características mais compatíveis com o profissional que desempenhará esta função?", tipo: "multi", obrigatorio: true, empilhado: true,
+          maximo: 2, ajuda: "Marque um ou dois perfis.", opcoes: schema.PERFIS_VAGA },
         { codigo: "UF_CRM_RV_EXPERIEN", rotulo: "Caso seja necessário experiência, descreva o tempo mínimo", tipo: "texto", obrigatorio: false },
         { codigo: "UF_CRM_RV_FIT", rotulo: "Observações adicionais sobre fit cultural e comportamental", tipo: "textoLongo", obrigatorio: false },
         { codigo: "UF_CRM_RV_DATA_ENT", rotulo: "Data desejada de entrada, em caso de contratação", tipo: "data", obrigatorio: true },
@@ -180,11 +179,21 @@
     campos(def).forEach((c) => {
       if (!/^UF_CRM_/.test(c.codigo) || c.tipo === "arquivo" || !visivel(c, r)) return;
       let v = r[c.codigo];
-      if (c.tipo === "multi") v = (Array.isArray(v) ? v : []).filter((x) => x !== NENHUM);
+      if (c.tipo === "multi") v = (Array.isArray(v) ? v : []).filter((x) => x !== NENHUM).slice(0, c.maximo || undefined);
       else if (typeof v === "string") v = v.trim();
       if (!vazio(v)) f[c.codigo] = v;
     });
     return f;
+  }
+  /** Os perfis da vaga quando o portal ainda não tem o campo de várias escolhas (falta o "Criar ou completar a estrutura"):
+      o primeiro vai para o campo antigo, de uma escolha, e os dois para um comentário do card, para nada se perder.
+      mapa = repo.camposNegocio() (null na demonstração: fica como está). -> { campos, comentario } */
+  function perfisParaOCard(campos, mapa) {
+    const perfis = campos.UF_CRM_RV_PERFIS;
+    if (!mapa || mapa.UF_CRM_RV_PERFIS || !Array.isArray(perfis) || !perfis.length) return { campos, comentario: "" };
+    const saida = Object.assign({}, campos, { UF_CRM_RV_PERFIL: perfis[0] });
+    delete saida.UF_CRM_RV_PERFIS;
+    return { campos: saida, comentario: perfis.length > 1 ? "[B]Perfis comportamentais marcados na solicitação[/B]\n" + perfis.map((p) => "- " + p).join("\n") : "" };
   }
 
   /** Feedbacks SCI válidos do membro que contam como registro de feedback estruturado (desenvolvimento) */
@@ -311,9 +320,11 @@
   }
 
   /* ================================================================ Solicitação de Promoção (05/11/2026) */
-  /* Pedido do usuário: "elabore um formulário" (sem modelo do RH). A liderança direta ou a coordenação pede; a
-     coordenação e o RH aprovam; o card cai no funil de vagas (77), com os campos UF_CRM_PR_* (20-schema.js). */
-  const REMUNERACAO = ["Sim", "Não", "A definir com o RH"];
+  /* Pedido do usuário: "elabore um formulário" (sem modelo do RH). O card cai no funil de vagas (77), com os campos
+     UF_CRM_PR_* (20-schema.js). Desde 11/12/2026 (pedido do RH) só a coordenação pede, e o pedido vai direto ao RH
+     (dom.membrosParaPromover); saiu a pergunta do reajuste salarial (os campos UF_CRM_PR_REMUN e _REAJUSTE ficam no
+     portal, sem uso). A aprovação da coordenação continua no código, para um card antigo que ainda esteja nela. */
+  const REMUNERACAO = ["Sim", "Não", "A definir com o RH"]; // sem uso no formulário desde 11/12/2026
   const IMPACTO = ["Continuam com a pessoa", "Serão redistribuídas no time", "Será preciso contratar alguém"];
   const CIENTE = ["Não: a conversa fica para depois da aprovação", "Sim, já conversamos"];
   // reserva quando o RH ainda não cadastrou o glossário de competências (Configuração): as da Solicitação de Contratação
@@ -327,10 +338,10 @@
     return {
       chave: "promocao",
       nome: "Solicitação de Promoção",
+      // texto do RH de 11/12/2026
       descricao: "Este formulário formaliza a indicação de um membro para promoção, com os fatos que a sustentam. " +
-        "A coordenação e o RH precisam aprovar: quando a liderança direta pede, a coordenação aprova primeiro e depois o RH; quando a própria coordenação pede, vai direto ao RH. " +
         "Use fatos e exemplos: entregas, números e situações observadas. Os feedbacks SCI, os 1:1 mensais e os O2O do membro registrados no app vão junto para o card. " +
-        "O app não avisa o membro: a conversa com a pessoa fica com a liderança, depois da aprovação.",
+        "O app não avisa o membro.",
       secoes: [
         { titulo: "1. Membro e posição atual", campos: [
           { codigo: "membroId", rotulo: "Membro indicado", tipo: "lista", obrigatorio: true },
@@ -344,8 +355,7 @@
           { codigo: "UF_CRM_PR_SENIOR", rotulo: "Senioridade proposta", tipo: "lista", obrigatorio: false, opcoes: op.senioridades || [], ajuda: "Só se a senioridade muda com a promoção." },
           { codigo: "UF_CRM_PR_CARGO", rotulo: "Novo cargo ou função", tipo: "texto", obrigatorio: false, ajuda: "Só se o título do cargo ou a função mudam." },
           { codigo: "UF_CRM_PR_DATA", rotulo: "A partir de quando a promoção deve valer?", tipo: "data", obrigatorio: true, ajuda: "Data sugerida. O RH confirma na aprovação." },
-          { codigo: "UF_CRM_PR_REMUN", rotulo: "A promoção vem com reajuste salarial?", tipo: "escolha", obrigatorio: true, opcoes: REMUNERACAO },
-          { codigo: "UF_CRM_PR_REAJUSTE", rotulo: "Reajuste sugerido", tipo: "texto", obrigatorio: false, se: { campo: "UF_CRM_PR_REMUN", igual: "Sim" }, ajuda: "Valor ou percentual. O RH confere com a faixa do nível." },
+          // a pergunta do reajuste salarial saiu em 11/12/2026 (pedido do RH)
         ] },
         { titulo: "3. Justificativa e evidências", texto: "Fatos e exemplos, não impressões. O RH e a coordenação leem isto junto com o histórico do membro no app.", campos: [
           { codigo: "UF_CRM_PR_MOTIVO", rotulo: "Por que esta pessoa está pronta para a promoção agora?", tipo: "textoLongo", obrigatorio: true },
@@ -465,7 +475,7 @@
 
   return {
     NENHUM, PEDE_DOIS, VAGA, ENCERRAMENTO,
-    campos, atende, visivel, faltando, camposDoNegocio, feedbacksDeDesenvolvimento, conferirRegistros,
+    campos, atende, visivel, faltando, camposDoNegocio, perfisParaOCard, feedbacksDeDesenvolvimento, conferirRegistros,
     lotacao, inicialVaga, inicialEncerramento, historicoEncerramento, negocioLocal,
     REMUNERACAO, IMPACTO, CIENTE, COMPETENCIAS_PADRAO, formPromocao, inicialPromocao, resumoPromocao, conferirPromocao, camposDaPromocao, textoPedidoPromocao,
     historicoPromocao, linhaCarreira, mesesEntre, duracao,

@@ -29,7 +29,7 @@
     if (plano) { const s = dom.statusPlano(ctx, plano); tags.push(c.tag("Plano · " + s.texto, s.cor === "vermelho" ? "vermelho" : "ambar")); if (s.cor === "vermelho") atencao = true; }
     const f = dom.ultimoFeedback(ctx, m.id);
     const semFb90 = m.estagio === "ATIVO" && (!f || f.data < calc.addDias(ctx.hoje, -89));
-    const det = [esc(m.funcao || m.cargo || ""), m.cidadeSigla, f ? "último feedback " + calc.fmtData(f.data) : "sem feedback registrado"].filter(Boolean).join(" · ");
+    const det = [esc(dom.soFuncao(m.funcao) || m.cargo || ""), m.cidadeSigla, f ? "último feedback " + calc.fmtData(f.data) : "sem feedback registrado"].filter(Boolean).join(" · ");
     return { tags, atencao, det, semFb90 };
   }
   function linhaMembro(ctx, m0) {
@@ -81,7 +81,7 @@
         const cic = dom.cicloDo(ctx, m.id, ctx.tri.chave);
         const s = cic && m.estagio === "ATIVO" ? dom.statusCiclo(ctx, cic) : null;
         const n90 = dom.feedbacksDo(ctx, m.id).filter((f) => f.data >= calc.addDias(ctx.hoje, -89)).length;
-        return '<tr class="clicavel" data-rota="#/membro/' + esc(m.id) + '"><td>' + c.pessoa(m, esc(m.funcao || ""), 28) + "</td><td>" + (s ? c.tag(s.texto, s.cor) : '<span class="muted">não se aplica</span>') +
+        return '<tr class="clicavel" data-rota="#/membro/' + esc(m.id) + '"><td>' + c.pessoa(m, esc(dom.soFuncao(m.funcao)), 28) + "</td><td>" + (s ? c.tag(s.texto, s.cor) : '<span class="muted">não se aplica</span>') +
           '</td><td class="num">' + n90 + "</td><td>" + c.tag(ROTULO_ESTAGIO_MEMBRO[m.estagio] || m.estagioNome, COR_ESTAGIO_MEMBRO[m.estagio]) + "</td></tr>";
       }).join("") + "</tbody></table></div></div>";
   }
@@ -117,10 +117,10 @@
       (rhOuAdmin && m.estagio !== "FAIL" ? '<button class="btn link excluir" data-acao="tirar-do-app" data-id="' + esc(m.id) + '">' + icone("lixeira", 14) + " Tirar do app</button>" : "");
     let h = c.voltar("#/equipe", rotuloEquipe()) +
       '<div class="card"><div class="ficha-topo">' + c.avatar(m, 64) + '<div class="info"><div class="nome-grande">' + esc(m.nome) + "</div>" +
-      '<div class="muted">' + esc(m.funcao || m.cargo || "") + "</div><div style=\"margin-top:6px;display:flex;gap:6px;flex-wrap:wrap\">" + c.tag(ROTULO_ESTAGIO_MEMBRO[m.estagio] || m.estagioNome, COR_ESTAGIO_MEMBRO[m.estagio]) +
+      '<div class="muted">' + esc(dom.soFuncao(m.funcao) || m.cargo || "") + "</div><div style=\"margin-top:6px;display:flex;gap:6px;flex-wrap:wrap\">" + c.tag(ROTULO_ESTAGIO_MEMBRO[m.estagio] || m.estagioNome, COR_ESTAGIO_MEMBRO[m.estagio]) +
       (m.ingresso ? c.tag("Na Amorim desde " + calc.fmtDataAno(m.ingresso), "cinza") : "") + "</div></div>" +
       '<div style="display:flex;gap:8px;flex-wrap:wrap" class="nao-imprimir">' + acoes + "</div></div>" +
-      c.dados([["Liderança direta", lid.nome], ["Coordenação responsável", coord.nome], ["Modelo de contrato", m.contrato], ["Nível", m.nivel],
+      c.dados([["Liderança direta", lid.nome], ["Coordenação responsável", coord.nome], ["Nível", m.nivel],
         ["Senioridade", m.senioridade], ["Cidade de referência", m.cidade], ["E-mail", m.email],
         GP.revisao && m.cargoMatriz ? ["Cargo na Revisão de Progresso", GP.revisao.rotuloCargo(E().config, GP.revisao.cargoDo(m))] : null,
         GP.telas && GP.telas.saldo && GP.telas.saldo.resumoDoMembro(m.id) ? ["Pausa remunerada", GP.telas.saldo.resumoDoMembro(m.id)] : null,
@@ -211,7 +211,7 @@
     return '<div class="nao-imprimir" style="display:flex;gap:10px;margin-bottom:16px;align-items:center">' + c.voltar("#/membro/" + m.id, "Card do membro").replace('class="voltar"', 'class="voltar" style="margin:0"') +
       '<button class="btn" data-acao="imprimir-dossie" data-id="' + esc(m.id) + '" style="margin-left:auto">Salvar em PDF</button></div>' +
       '<div class="card"><div class="nome-grande" style="font-size:20px;font-weight:800;color:var(--navy)">Dossiê · ' + esc(m.nome) + '</div><div class="muted">Gerado em ' + calc.fmtDataAno(ctx.hoje) + " por " + esc(E().eu.nome) + ". Uso restrito: liderança, coordenação e RH.</div>" +
-      c.dados([["Função", m.funcao], ["Ingresso", calc.fmtDataAno(m.ingresso)], ["Contrato", m.contrato], ["Nível", m.nivel], ["Senioridade", m.senioridade]]) + "</div>" +
+      c.dados([["Função", dom.soFuncao(m.funcao)], ["Ingresso", calc.fmtDataAno(m.ingresso)], ["Nível", m.nivel], ["Senioridade", m.senioridade]]) + "</div>" +
       '<div class="card"><h3>Feedbacks SCI</h3>' + (fbs.length ? fbs.map((f) => GP.telas.rotinas.feedbackHtml(f, false)).join("<hr>") : c.vazio("Nenhum.")) + "</div>" +
       (dom.mensaisDo(ctx, m.id).length ? '<div class="card"><h3>1:1 mensais</h3>' + dom.mensaisDo(ctx, m.id).map((r) => GP.telas.rotinas.mensalHtml(r)).join("<hr>") + "</div>" : "") +
       '<div class="card"><h3>O2O</h3>' + (ciclos.length ? ciclos.map((ci) => GP.telas.rotinas.cicloResumoHtml(ci, true)).join("") : c.vazio("Nenhum.")) + "</div>" +

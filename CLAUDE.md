@@ -64,7 +64,7 @@ lib/semanal-servidor.js  revisões semanais: lê o app semanal (rotas do painel 
 api/sincronizar.js, api/avisos.js, api/eventos.js, api/painel.js  funções da Vercel (escritas à mão; crons em vercel.json)
 src/js/50-dominio.js  regras de negócio puras: papéis, equipe, pendências, indicadores, verificação do encerramento, agenda, dicas  [Node + navegador]
 src/js/52-formularios.js as perguntas da Solicitação de Contratação, da Solicitação de Encerramento e da Solicitação de Promoção, condições, regra dos 2 registros, conferência da promoção, histórico para a timeline  [Node + navegador]
-src/js/53-ferias.js  Políticas de Férias e Ausências: texto das regras, conferência de cada pedido, e-mail pronto para a caixa do Bitrix (corpoHtml, escolherRemetente), ausências registradas pelo RH e quem vê cada uma  [Node + navegador]
+src/js/53-ferias.js  Políticas de Ausências Programadas: texto das regras, conferência de cada pedido, quem decide cada etapa, e-mail pronto para a caixa do Bitrix (corpoHtml, escolherRemetente), ausências registradas pelo RH e quem vê cada uma, a escala das semanas coletivas (escalaColetiva, planoDaEscala)  [Node + navegador]
 src/js/53-saldo.js   saldo de pausa remunerada (01/12/2026): o saldo em aberto do RH + 30 dias por ano de contrato a partir de 01/12/2026, menos as férias aprovadas; os avisos de 6 e 3 meses; ler a lista do RH  [Node + navegador]
 src/js/54-notificacoes.js o sino: notificações calculadas dos registros (pedidos e registros), lido por pessoa  [Node + navegador]
 src/js/56-semanal.js  revisões semanais do WhatsApp: quem é quem (telefone, nome), a semana pelo calendário do app semanal, o texto guardado e o plano (criar/atualizar sem duplicar)  [Node + navegador]
@@ -74,6 +74,7 @@ src/js/69-ui-revisao.js telas da Revisão de Progresso (#/revisao…): início (
 src/js/59-movimentacoes.js  Movimentações (03/12/2026): campos do funil HR | CONTRATOS, juntar os cards por pessoa e ligar ao Membros, linha do tempo, resumo do ano, o registro completo (grupos marcados, % de reajuste, nível seguinte, editar) e o plano dele (item, card, Membros), salário por extenso, CSV  [Node + navegador]
 src/js/69-ui-movimentacoes.js telas das Movimentações, só do RH (#/movimentacoes, #/movimentacoes/pessoas, #/movimentacoes/pessoa/<chave>): lista com filtros (Ativos/Saíram/Todos em c.chips), pessoas e conferência, linha do tempo, "Registrar movimentação" e "Editar", documentos, "Ligar card"
 src/js/68-ui-saldo.js  saldo de pausa remunerada: "Sua pausa remunerada" em Férias e a tela do RH (#/ferias/saldos) com editar e colar a lista
+src/js/68-ui-coletivas.js a escala das semanas coletivas, só do RH (#/ferias/coletivas): uma linha por pessoa, a semana do Natal ou a do Ano-Novo, "Salvar a escala" (cria aprovadas, aprova pedidos, troca semanas)
 lib/revisao360.js     a 360° no servidor: confere ciclo, liberação, relação e escala, e grava pelo webhook sem autor
 lib/ferias-equipe.js  as datas de férias reservadas pela equipe de quem pede, sem nomes (a regra "quem pediu primeiro fica com a data")
 lib/perfil-membro.js  os próprios feedbacks SCI e o próprio alinhamento semanal, para o Perfil (api/membro.js, o: "perfil")
@@ -93,7 +94,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 247 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 253 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -251,6 +252,16 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Regra nova em 53-saldo.js:** o saldo do RH é o do dia da conferência (`diaDaConferencia`, `saldoEm` em Brasília). Os anos de contrato que fecharam até esse dia não somam mais (`creditos`). Antes, um aniversário depois de 01/12/2026 somava 30 dias mesmo quando o RH já tinha contado o ano, e o "Ajustar saldo" não conseguia corrigir. Os 16 saldos de 01/12 não mudam: ninguém fazia aniversário de contrato nesse dia. "Ajustar saldo" em branco e "Nome: 0 dias" registram "conferido, sem dias em aberto".
 - **08/12/2026, fim de ano só com a semana coletiva e campos sim/não (docs seção 18, itens 11 e 12):** a semana antes da do Natal, a do Natal e a do Ano Novo ficam trancadas para as férias comuns, todo ano (`F.fimDeAno`, `fimDeAnoQueCruza`; erro em `conferirPedido` para todos os contratos, motivo em `opcoesDeInicio`, riscadas no calendário). O day off e o registro direto do RH não entram. No mesmo dia: `escreverValor` passou a gravar sim/não como "Y"/"N"; com 1/0 tudo ficava "N", e a semana coletiva pedida pelo app virava férias comuns (contava nos 23 dias e travava o formulário).
 - **08/12/2026, a situação de cada pessoa no lugar de "0 dias" (pedido do RH; docs seção 18, item 10):** quem agendou e não tirou aparecia com o saldo zerado. `S.situacao` (53-saldo.js) dá "De férias", "Férias agendadas", "Férias pendentes", "Saldo indisponível" (menos de 12 meses), "Férias concluídas" (sem dias, conferido pelo RH) ou "A conferir pelo RH" (sem dias e sem conferência: o app não sabe se a pessoa tirou tudo). Vale nas listas de Saldos do RH e da equipe (`ladoHtml` em 68-ui-saldo.js), com a contagem por situação. Em "Próximas ausências", "fora agora" virou "De férias"/"De day off" (68-ui-ferias.js).
+- **11/12/2026, pedidos do RH (docs seção 19):**
+  - **Vaga:** o perfil comportamental aceita até dois (`tipo: "multi"`, `maximo: 2` em 52-formularios.js; o 60-ui-formulario.js desabilita as outras caixas). O campo `UF_CRM_RV_PERFIL` é de um valor só e o Bitrix não troca o MULTIPLE depois de criado: entrou `UF_CRM_RV_PERFIS` (`CAMPOS_VAGA_APP` em 20-schema.js; o provisionamento cria e troca no layout do card, `layoutComCamposDaVaga`). Sem ele no portal, `perfisParaOCard` (52-formularios.js) manda o primeiro perfil ao campo antigo e os dois num comentário do card.
+  - **Promoção:** só a coordenação pede (`dom.membrosParaPromover` = os membros que ela coordena), e o card vai direto ao RH. Introdução nova do RH; saiu a pergunta do reajuste (os campos REMUN/REAJUSTE ficam no portal, e o detalhe só mostra a linha nos pedidos antigos).
+  - **Área** (`dom.areaDaPessoa`, `dom.pessoasDaArea`): o primeiro nível abaixo da raiz, o mesmo dos "colegas da área" da Revisão (58-revisao.js delega). Supervisão e Colega da Ficha do onboarding mostram só a área do membro.
+  - **Legenda só com a função** (`dom.soFuncao`, "Setor · Função" → "Função") nas telas; o campo do Membros não muda. "Modelo de contrato" saiu do card e do dossiê (continua no Editar cadastro).
+  - **Day off:** vai direto para a liderança direta, como as férias (`F.vaiDireto`), e a regra trava (em `conferirPedido`, os pontos fora viram erros). O formulário troca a justificativa por "Observação para a liderança" (`observacaoDayOff`).
+  - **Semana coletiva só com o RH:** `estagioInicial` dá NEW, ou SUCCESS para quem é do RH (`dadosDaPessoa().rh`, por `config.papeis.rh`), com `liderancaDireta` (a da estrutura, não a de quem valida o grupo) no item. A que ficou em AG_LIDERANCA (antes da mudança) é do RH: `comRHAgora`, `paraRH`, `decisorDoPedido`, `situacao` e o sino tratam assim, e `semRH` é sempre false na coletiva.
+  - **Semanas coletivas** (`#/ferias/coletivas`, 68-ui-coletivas.js): a escala do RH, pelo pedido "nesse ano como já fizemos a escala... apenas para já aparecer na agenda da equipe". `F.cicloDaEscala`, `F.escalaColetiva` (pessoas com departamento, menos quem tem todos os itens do Membros encerrados ou arquivados) e `F.planoDaEscala` (criar, aprovar, mudar). As escolhas ficam num objeto do módulo até salvar; o que foi gravado sai da marcação, também quando a gravação para no meio.
+  - **Saldo:** a coletiva não desconta do saldo do RH (`cabe`, 53-saldo.js: o número do RH é o resto dos 23 dias) e sozinha não dá "Férias agendadas".
+  - **Falta no portal:** "Criar ou completar a estrutura" (cria `UF_CRM_RV_PERFIS` e troca o campo no card do funil 77).
 - **07/12/2026, "Ausências Programadas" e o grupo que não tira férias junto (pedidos do RH, docs seção 18, itens 7 e 8):**
   - **Nome do módulo:** "Férias" e "Férias e ausências" viraram "Ausências Programadas" no menu, nos títulos, nos voltar e nos avisos. A tabela do CRM continua "Férias e ausências" (o título é a chave da descoberta), e o tipo continua "Férias". A CEO ganhou o módulo (`ROTAS_CEO`), para validar o grupo.
   - **Grupo:** `gp_config.feriasGrupo = { pessoas: [{id, nome}], validador: {id, nome} }` (Configuração → "Ausências Programadas: grupo que não tira férias junto"). Nada disso vai para o código: o repositório é público.
@@ -312,7 +323,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - Em 03/11, com o ok do usuário, `tools/provisionar.js` criou o "1:1 mensais" (`entityTypeId 1134`) e o campo "Ficha enviada ao membro em" do Onboarding. Usou o webhook de administrador do Mathias, o único com `userfieldconfig`. Depois disso, a simulação não acha mais nada a criar.
   - Em 29/10 foi criado o funil de negócios **HR | Offboarding (79)**. Os campos `UF_CRM_OFF_*` seguem o formulário da Luciele desde 03/11.
   - **Falta o administrador:**
-    - dar as permissões de CRM (docs, seção 4), com o RH em "Todos", inclusive no "1:1 mensais";
+    - ~~dar as permissões de CRM (docs, seção 4)~~: feito em 09/12/2026 pelo console (docs, seção 4, "Aplicado em 09/12/2026"). Até então a seção "Gestão de Pessoas" das permissões não tinha nenhuma função, e só os administradores acessavam as tabelas (um membro não conseguia pedir férias). Quem passar a liderar alguém precisa entrar na função Liderança pela tela;
     - nos funis 77 e 79, dar à Liderança e à Coordenação Ler, Adicionar e Editar "Próprios" (no 77 o Ler continua como está), para os formulários do app criarem os cards;
     - escolher a caixa de e-mail do SMTP.
 - **Vercel:**

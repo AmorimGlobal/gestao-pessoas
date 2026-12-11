@@ -7,9 +7,9 @@
    liderança vê as vagas que pediu (pelo e-mail do solicitante), a coordenação as do setor
    e o RH todas. O funil de R&S está em criação: quando existir, só a categoria muda em
    Configuração.
-   Desde 05/11/2026 a liderança direta e a coordenação também pedem promoção por aqui (e pela aba
-   Carreira do membro): o card cai no mesmo funil, a coordenação aprova e depois o RH. Ver a seção
-   "Solicitação de promoção" no fim deste arquivo.
+   Desde 05/11/2026 também se pede promoção por aqui (e pela aba Carreira do membro): o card cai no
+   mesmo funil. Desde 11/12/2026 só a coordenação pede (pedido do RH), e o pedido vai direto ao RH. Ver
+   a seção "Solicitação de promoção" no fim deste arquivo.
    ===================================================================================== */
 (function (raiz) {
   "use strict";
@@ -40,7 +40,7 @@
       (podePromover ? '<button class="btn sec" data-acao="solicitar-promocao">' + icone("mais", 15) + " Solicitar promoção</button>" : ""));
     h += '<div class="aviso-info" style="margin-bottom:16px">A solicitação cria o card no funil HR | Requisição de Vagas, em "Nova solicitação", e avisa o RH. ' +
       (E().visao === "rh" ? "O RH também pode registrar um pedido por aqui." : formal ? "Como coordenação, a sua solicitação vai direto ao RH." : "Antes de enviar, alinhe com a sua coordenação a necessidade, o escopo, a senioridade, o perfil e a prioridade da vaga. Ela recebe um aviso quando você envia.") +
-      (podePromover ? " A solicitação de promoção também cai neste funil" + (formal ? " e, pedida por você, também vai direto ao RH." : ": a coordenação aprova e depois o RH.") : "") + "</div>";
+      (podePromover ? " A solicitação de promoção também cai neste funil e vai direto ao RH." : "") + "</div>";
     if (erroVagas) h += '<div class="aviso-atencao" style="margin-bottom:16px">Não foi possível ler o funil de vagas: ' + esc(erroVagas) + ". O TI precisa dar à função Liderança acesso de leitura ao funil \"HR | Requisição de Vagas\".</div>";
     // Alerta vermelho do RH: solicitações que ainda estão em "Nova solicitação" (reunião de 29/10/2026)
     const novas = E().visao === "rh" ? vagas.filter((v) => v.nova) : [];
@@ -123,7 +123,12 @@
     // a coordenação recebe o aviso se continua a da estrutura (se a pessoa trocou o nome, o app não sabe quem é)
     const coord = inicial.coordenacaoId && inicial.coordenacaoId !== String(eu.id) && r.UF_CRM_RV_COORD.trim() === inicial.UF_CRM_RV_COORD ? inicial.coordenacaoId : "";
     ui.salvar(el, async () => {
-      const neg = await FU.enviarCard({ categoria, titulo, campos, responsavel, nomeFunil: "HR | Requisição de Vagas" });
+      // os dois perfis (11/12/2026) vão no campo novo, que o "Criar ou completar a estrutura" cria; sem ele no portal,
+      // o primeiro vai no campo antigo, de uma escolha só, e os dois num comentário do card
+      const repo = E().repo;
+      const mapa = repo.modo !== "demo" && repo.camposNegocio ? await repo.camposNegocio() : null;
+      const aj = F.perfisParaOCard(campos, mapa);
+      const neg = await FU.enviarCard({ categoria, titulo, campos: aj.campos, comentarios: aj.comentario ? [aj.comentario] : [], responsavel, nomeFunil: "HR | Requisição de Vagas" });
       // a vaga entra em "Vagas em andamento" sem recarregar
       const vagas = ctx.vagas = ctx.vagas || { etapas: [], negocios: [], historico: [] };
       vagas.negocios = vagas.negocios || [];
@@ -142,6 +147,8 @@
   /* =====================================================================================
      Solicitação de promoção (05/11/2026)
      Pedido do usuário: a liderança direta ou a coordenação pede; a coordenação e o RH aprovam; o card cai no
+     funil de vagas. Desde 11/12/2026 só a coordenação pede (pedido do RH): o pedido nasce aprovado por ela e vai
+     direto ao RH (o ramo da aprovação da coordenação ficou para os cards antigos). Antes:
      funil de vagas. O card nasce com quem pede (para o histórico entrar na timeline) e passa para quem decide
      agora: a coordenação ou, quando ela mesma pediu (ou o membro não tem coordenação), o RH. A decisão é dada
      aqui no app e grava os campos UF_CRM_PR_*, a etapa e o novo responsável. Aprovada pelo RH, o app registra
@@ -176,7 +183,7 @@
     (aguardando || []).forEach((x) => { ja[x.id] = true; });
     const outras = dom.promocoesDe(ctx, E().eu.id).filter((x) => !ja[x.id]);
     if (!outras.length && !podePromover) return "";
-    return '<div class="card"><h3>Solicitações de promoção<span class="extra muted">a coordenação aprova, depois o RH</span></h3>' +
+    return '<div class="card"><h3>Solicitações de promoção<span class="extra muted">a coordenação pede, o RH aprova</span></h3>' +
       (outras.length ? '<div class="lista">' + outras.map(itemPromocao).join("") + "</div>" : c.vazio("Nenhuma solicitação de promoção" + (podePromover ? ". Para pedir, use \"Solicitar promoção\", no alto, ou a aba Carreira do card do membro." : "."))) + "</div>";
   }
   /** Para a aba Carreira do card do membro */
@@ -222,7 +229,9 @@
       ((x.coordObs || x.rhObs) ? '<div class="sci" style="margin-top:12px">' + c.textoRegistro("Comentário da coordenação", x.coordObs) + c.textoRegistro("Comentário do RH", x.rhObs) + "</div>" : "") + "</div>";
     if (decide) h += decisaoHtml(x, decide);
     h += '<div class="card"><h3>A proposta</h3>' + c.dados([["Membro", x.nome], ["Cargo e área atuais", x.atual], ["Nível atual", x.nivelAtual], ["Nível proposto", x.nivel],
-      ["Senioridade proposta", x.senioridade], ["Novo cargo ou função", x.cargo], ["Data sugerida", fmtAno(x.data)], ["Reajuste salarial", [x.remuneracao, x.reajuste].filter(Boolean).join(" · ")],
+      ["Senioridade proposta", x.senioridade], ["Novo cargo ou função", x.cargo], ["Data sugerida", fmtAno(x.data)],
+      // a pergunta do reajuste saiu em 11/12/2026: a linha fica só nos pedidos antigos que têm a resposta
+      x.remuneracao || x.reajuste ? ["Reajuste salarial", [x.remuneracao, x.reajuste].filter(Boolean).join(" · ")] : null,
       ["A pessoa já sabe?", x.ciente]]) + "</div>";
     h += '<div class="card"><h3>Justificativa e evidências</h3><div class="sci">' +
       c.textoRegistro("Por que agora", x.motivo) + c.textoRegistro("Resultados e entregas", x.resultados) + c.textoRegistro("Responsabilidades do novo nível que já assume", x.responsabilidades) +
@@ -337,8 +346,8 @@
       s.proximoNivel || s.objetivo ? ["No último O2O", [s.proximoNivel ? "próximo nível: " + s.proximoNivel : "", s.progresso ? "progresso: " + s.progresso.toLowerCase() : ""].filter(Boolean).join(" · ") || s.objetivo] : null,
       ["Registros no app", registros.join(", ").replace(/, ([^,]*)$/, " e $1")],
     ]) +
-      (s.planoAtivo ? '<div class="aviso-atencao" style="margin-top:8px">' + esc(nome) + " tem um plano de melhoria em andamento. A coordenação e o RH vão ver no card.</div>" : "") +
-      '<div class="ajuda" style="margin-top:8px">Os feedbacks SCI, os 1:1 mensais, os O2O e os planos de melhoria de ' + esc(nome) + " vão para a timeline do card, para a coordenação e o RH.</div>";
+      (s.planoAtivo ? '<div class="aviso-atencao" style="margin-top:8px">' + esc(nome) + " tem um plano de melhoria em andamento. O RH vai ver no card.</div>" : "") +
+      '<div class="ajuda" style="margin-top:8px">Os feedbacks SCI, os 1:1 mensais, os O2O e os planos de melhoria de ' + esc(nome) + " vão para a timeline do card, para o RH.</div>";
   }
   /** Os campos da promoção ainda não criados no portal: avisa e trava o envio (o administrador cria em Configuração) */
   async function conferirCamposDoFunil(painel) {
@@ -357,15 +366,15 @@
   ui.acoes["solicitar-promocao"] = function (el) {
     const ctx = E().ctx, eu = E().eu;
     const membros = dom.membrosParaPromover(ctx, eu.id).map((m) => dom.infoMembro(ctx, m)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((m) => ({ valor: m.id, rotulo: m.nome }));
-    if (!membros.length) { ui.avisar("Você não é liderança direta nem coordenação de nenhum membro ativo.", "erro"); return; }
+    if (!membros.length) { ui.avisar("Só a coordenação pede promoção, e você não é a coordenação de nenhum membro ativo.", "erro"); return; }
     const pre = el && el.dataset && el.dataset.membro && membros.some((x) => x.valor === el.dataset.membro) ? el.dataset.membro : "";
     const def = defPromocao();
     const ini = Object.assign({ membroId: pre }, pre ? F.inicialPromocao(ctx, pre) : {});
     ui.abrirPainel({
       titulo: "Solicitar promoção", largo: true,
-      sub: "Solicitação de Promoção. O card nasce no funil HR | Requisição de Vagas: a coordenação aprova, depois o RH.",
+      sub: "Solicitação de Promoção. O card nasce no funil HR | Requisição de Vagas e vai direto ao RH.",
       corpo: '<div id="form-promocao"><p class="desc-form">' + esc(def.descricao) + '</p><div id="promocao-campos-aviso"></div>' +
-        '<div class="aviso-info" style="margin-bottom:14px">Enviada em nome de <b>' + esc(eu.nome) + "</b>. Acompanham a solicitação: você, a coordenação, a liderança direta do membro e o RH. O card fica restrito no funil.</div>" +
+        '<div class="aviso-info" style="margin-bottom:14px">Enviada em nome de <b>' + esc(eu.nome) + "</b>. Acompanham a solicitação: você, a liderança direta do membro e o RH. O card fica restrito no funil.</div>" +
         GP.ui.formulario.html(def, ini, { opcoes: { membroId: membros }, min: { UF_CRM_PR_DATA: ctx.hoje } }) + "</div>",
       rodape: '<button class="btn" data-acao="enviar-promocao">Enviar</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
       aoAbrir: (painel) => {

@@ -275,10 +275,15 @@
     const rot = { br: campo.rotulo, en: campo.rotulo, la: campo.rotulo }; // sem o rótulo por idioma, o portal em pt-BR mostra vazio
     const f = {
       FIELD_NAME: campo.codigo, LABEL: campo.rotulo, EDIT_FORM_LABEL: rot, LIST_COLUMN_LABEL: rot, LIST_FILTER_LABEL: rot,
-      SORT: 7000 + ordem * 10, MANDATORY: "N", SHOW_FILTER: "N", SHOW_IN_LIST: "Y", MULTIPLE: "N",
-      USER_TYPE_ID: { linha: "string", texto: "string", data: "date", pessoa: "employee" }[campo.tipo],
+      SORT: 7000 + ordem * 10, MANDATORY: "N", SHOW_FILTER: "N", SHOW_IN_LIST: "Y", MULTIPLE: campo.multiplo ? "Y" : "N",
+      USER_TYPE_ID: { linha: "string", texto: "string", data: "date", pessoa: "employee", lista: "enumeration" }[campo.tipo],
     };
     if (campo.tipo === "texto") f.SETTINGS = { ROWS: 5 };
+    // lista (o perfil da vaga, 11/12/2026): o mesmo formato do amorim-api/offboarding-bitrix/criar-funil.js
+    if (campo.tipo === "lista") {
+      f.SETTINGS = { DISPLAY: "CHECKBOX" };
+      f.LIST = (campo.opcoes || []).map((v, i) => ({ VALUE: v, SORT: (i + 1) * 10, DEF: "N" }));
+    }
     if (campo.ajuda) f.HELP_MESSAGE = { br: campo.ajuda, en: campo.ajuda, la: campo.ajuda };
     return f;
   }
@@ -294,6 +299,27 @@
     const novas = schema.SECOES_PROMOCAO.map((s) => ({ name: s.name, title: s.title, type: "section", elements: s.campos.map((c) => ({ name: c, optionFlags: "0" })) }));
     return [so(secoes[0])].concat(novas, secoes.slice(1).map(so));
   }
+  /** O layout do card com os campos de vaga que o app cria (o perfil de várias escolhas, 11/12/2026): cada um entra no
+      lugar do campo que substitui, com as mesmas opções de exibição; sem ele no layout, no fim da seção que tem os
+      campos RV_ (ou da primeira). Devolve null quando não há o que mudar (já está no layout ou não há layout salvo). */
+  function layoutComCamposDaVaga(secoes) {
+    if (!Array.isArray(secoes) || !secoes.length) return null;
+    const novas = secoes.map((s) => ({ name: s.name, title: s.title, type: s.type || "section",
+      elements: (s.elements || []).map((e) => ({ name: e.name, optionFlags: String(e.optionFlags === undefined ? "1" : e.optionFlags) })) }));
+    const tem = (nome) => novas.some((s) => s.elements.some((e) => e.name === nome));
+    let mudou = false;
+    schema.CAMPOS_VAGA_APP.forEach((c) => {
+      if (tem(c.codigo)) return;
+      if (c.substitui && tem(c.substitui)) {
+        novas.forEach((s) => { s.elements = s.elements.map((e) => (e.name === c.substitui ? { name: c.codigo, optionFlags: e.optionFlags } : e)); });
+      } else {
+        const alvo = novas.find((s) => s.elements.some((e) => /^UF_CRM_RV_/.test(e.name))) || novas[0];
+        alvo.elements.push({ name: c.codigo, optionFlags: "0" });
+      }
+      mudou = true;
+    });
+    return mudou ? novas : null;
+  }
   async function camposDaPromocao(chamar, listarTodos, log, falhas, categoria) {
     const falhou = (desc, e) => { const msg = (e && e.message) || String(e); falhas.push(desc + ": " + msg); log("  FALHOU " + desc + ": " + msg); };
     let existentes;
@@ -307,16 +333,26 @@
       try { await chamar("crm.deal.userfield.add", { fields: payloadCampoNegocio(campo, i) }); criados++; } catch (e) { falhou("campo de negócio " + campo.codigo, e); }
     }
     log("Solicitação de promoção: " + (schema.CAMPOS_PROMOCAO.length - criados) + " campos de negócio já existiam" + (criados ? ", " + criados + " criados" : ""));
+    // os campos da Solicitação de Contratação que o app cria (o perfil de várias escolhas, 11/12/2026)
+    let criadosVaga = 0;
+    for (let i = 0; i < schema.CAMPOS_VAGA_APP.length; i++) {
+      const campo = schema.CAMPOS_VAGA_APP[i];
+      if (existentes.has(campo.codigo)) continue;
+      try { await chamar("crm.deal.userfield.add", { fields: payloadCampoNegocio(campo, schema.CAMPOS_PROMOCAO.length + i) }); criadosVaga++; } catch (e) { falhou("campo de negócio " + campo.codigo, e); }
+    }
+    log("Solicitação de contratação: " + (schema.CAMPOS_VAGA_APP.length - criadosVaga) + " campo(s) do app já existia(m)" + (criadosVaga ? ", " + criadosVaga + " criado(s)" : ""));
     try {
       const extras = { dealCategoryId: Number(categoria) };
       const atual = await chamar("crm.deal.details.configuration.get", { scope: "C", extras });
-      const novo = layoutComPromocao(atual && atual.dados);
-      if (!novo) { log("  card do funil " + categoria + ": " + (atual && Array.isArray(atual.dados) && atual.dados.length ? "já mostra a promoção" : "sem layout salvo (mostra o que estiver preenchido)")); return; }
+      const comPromocao = layoutComPromocao(atual && atual.dados);
+      const comVaga = layoutComCamposDaVaga(comPromocao || (atual && atual.dados));
+      const novo = comVaga || comPromocao;
+      if (!novo) { log("  card do funil " + categoria + ": " + (atual && Array.isArray(atual.dados) && atual.dados.length ? "já mostra a promoção e o perfil da vaga" : "sem layout salvo (mostra o que estiver preenchido)")); return; }
       await chamar("crm.deal.details.configuration.set", { scope: "C", extras, data: novo });
       await chamar("crm.deal.details.configuration.forceCommonScopeForAll", { extras });
-      log("  card do funil " + categoria + ": seções da promoção incluídas");
-    } catch (e) { falhou("seções da promoção no card do funil " + categoria, e); }
+      log("  card do funil " + categoria + ": " + [comPromocao ? "seções da promoção incluídas" : "", comVaga ? "perfil da vaga de várias escolhas no card" : ""].filter(Boolean).join("; "));
+    } catch (e) { falhou("layout do card do funil " + categoria, e); }
   }
 
-  return { provisionar, payloadCampo, payloadCampoNegocio, layoutComPromocao, codigoDoEstagio, TIPO_UF };
+  return { provisionar, payloadCampo, payloadCampoNegocio, layoutComPromocao, layoutComCamposDaVaga, codigoDoEstagio, TIPO_UF };
 });

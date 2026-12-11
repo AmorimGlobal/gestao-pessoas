@@ -36,9 +36,12 @@
     else if (c.tipo === "escolha" || c.tipo === "multi") {
       const tipo = c.tipo === "multi" ? "checkbox" : "radio";
       const marcados = c.tipo === "multi" ? (Array.isArray(v) ? v : []) : [v];
+      // várias escolhas com limite (o perfil da vaga, até dois): no limite, as outras ficam desabilitadas
+      const cheio = c.tipo === "multi" && c.maximo && marcados.length >= c.maximo;
       entrada = '<div class="escolhas' + (c.empilhado ? " empilhadas" : "") + '" role="' + (tipo === "radio" ? "radiogroup" : "group") + '" aria-labelledby="' + id + '-r">' + c.opcoes.map((op) => {
         const p = c.empilhado ? partesDaOpcao(op) : { t: op, d: "" };
-        return '<label class="escolha"><input type="' + tipo + '"' + nome + ' value="' + esc(op) + '"' + (marcados.indexOf(op) >= 0 ? " checked" : "") + "><span>" +
+        const marcado = marcados.indexOf(op) >= 0;
+        return '<label class="escolha"><input type="' + tipo + '"' + nome + ' value="' + esc(op) + '"' + (marcado ? " checked" : "") + (cheio && !marcado ? " disabled" : "") + "><span>" +
           (p.d ? "<b>" + esc(p.t) + '</b><span class="op-d">' + esc(p.d) + "</span>" : esc(p.t)) + "</span></label>";
       }).join("") + "</div>";
     } else if (c.tipo === "arquivo") entrada = '<input class="entrada" type="file" id="' + id + '"' + nome + (c.multiplo ? " multiple" : "") + ">";
@@ -118,6 +121,12 @@
         const c = lista.find((x) => x.codigo === alvo.name);
         if (c && c.exclusivo) el.querySelectorAll('[name="' + c.codigo + '"]').forEach((n) => { if (n !== alvo && (alvo.value === c.exclusivo || n.value === c.exclusivo)) n.checked = false; });
       }
+      // o limite de várias escolhas: no limite, as outras opções ficam desabilitadas até desmarcar uma
+      lista.filter((c) => c.tipo === "multi" && c.maximo).forEach((c) => {
+        const nos = Array.prototype.slice.call(el.querySelectorAll('[name="' + c.codigo + '"]'));
+        const cheio = nos.filter((n) => n.checked).length >= c.maximo;
+        nos.forEach((n) => { n.disabled = cheio && !n.checked; });
+      });
       const r = aplicar(el, def);
       if (aoMudar) aoMudar(r, ev);
     };

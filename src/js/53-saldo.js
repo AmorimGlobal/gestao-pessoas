@@ -17,7 +17,10 @@
    - o saldo que o RH confere é o daquele dia (08/12/2026): os anos de contrato que fecharam até a
      conferência já estão nele, e o app só soma os que fecham depois. Assim o "Ajustar saldo" corrige
      qualquer número, e o RH pode conferir "sem dias em aberto" (saldoDias 0 com saldoEm).
-   Day off não desconta. A semana de férias coletivas desconta (é parte dos 30 dias).
+   Day off não desconta. A semana de férias coletivas desconta dos anos de contrato (é parte dos 30 dias), mas não do
+   saldo do RH: ele é o que resta dos 23 dias (a lista de 01/12/2026 traz 7, 8, 15 e 16, as partes de 7 + 16 e 8 + 15),
+   sem a semana coletiva, que o RH registra à parte (Semanas coletivas, 11/12/2026). Pela mesma razão, a semana coletiva
+   sozinha pela frente não faz a situação virar "Férias agendadas".
    A situação de cada pessoa (De férias, Férias agendadas, pendentes, concluídas, Saldo indisponível) é do pedido do RH de 08/12/2026.
    Funções puras (Node + navegador): test/saldo.test.js.
    ===================================================================================== */
@@ -77,15 +80,16 @@
   function usos(ferias, uid) {
     return (ferias || []).filter((p) => String(p.responsavel) === String(uid) && p.estagio === "SUCCESS" && !p.bloqueio &&
       p.tipo === "Férias" && calc.dataValida(dia(p.inicio)))
-      .map((p) => ({ id: p.id, inicio: dia(p.inicio), dias: Number(p.dias) || (calc.diffDias(dia(p.inicio), dia(p.fim || p.inicio)) + 1), criadoEm: p.criadoEm || "" }))
+      .map((p) => ({ id: p.id, inicio: dia(p.inicio), dias: Number(p.dias) || (calc.diffDias(dia(p.inicio), dia(p.fim || p.inicio)) + 1), criadoEm: p.criadoEm || "", coletiva: !!p.coletiva }))
       .sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
   }
 
-  /** O que uma ausência pode usar: do saldo do RH, se foi registrada depois da conferência e começa até o prazo;
-      de um ano de contrato, se começa dentro do período dele */
+  /** O que uma ausência pode usar: do saldo do RH, se foi registrada depois da conferência, começa até o prazo e não é
+      a semana coletiva (o saldo do RH é o dos 23 dias); de um ano de contrato, se começa dentro do período dele */
   function cabe(c, u) {
     if (u.inicio > c.ate) return false;
     if (c.origem === "rh") {
+      if (u.coletiva) return false;
       const desde = instante(c.desde), criado = instante(u.criadoEm);
       return desde === null || criado === null || criado > desde;
     }
@@ -122,18 +126,19 @@
     };
   }
 
-  /** As férias aprovadas da pessoa que ainda não acabaram, da mais próxima à última -> [{id, inicio, fim}] */
+  /** As férias aprovadas da pessoa que ainda não acabaram, da mais próxima à última -> [{id, inicio, fim, coletiva}] */
   function feriasPelaFrente(ferias, uid, hoje) {
     return (ferias || []).filter((p) => String(p.responsavel) === String(uid) && p.estagio === "SUCCESS" && !p.bloqueio &&
       p.tipo === "Férias" && calc.dataValida(dia(p.inicio)))
-      .map((p) => ({ id: p.id, inicio: dia(p.inicio), fim: calc.dataValida(dia(p.fim)) ? dia(p.fim) : dia(p.inicio) }))
+      .map((p) => ({ id: p.id, inicio: dia(p.inicio), fim: calc.dataValida(dia(p.fim)) ? dia(p.fim) : dia(p.inicio), coletiva: !!p.coletiva }))
       .filter((p) => p.fim >= hoje)
       .sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : 0));
   }
 
   /** A situação das férias da pessoa, para o RH e a liderança (pedido do RH de 08/12/2026): "0 dias" não dizia se a
       pessoa já tirou tudo, se agendou e ainda não tirou ou se ainda não completou 12 meses. Na ordem:
-      - de férias agora; senão, com férias aprovadas pela frente: "Férias agendadas" (mesmo que ainda sobrem dias);
+      - de férias agora (a semana coletiva também); senão, com férias aprovadas pela frente: "Férias agendadas" (mesmo
+        que ainda sobrem dias), sem contar a semana coletiva, que é de todos;
       - com dias para usar: "Férias pendentes";
       - sem dias e sem 12 meses de contrato: "Saldo indisponível";
       - sem dias e com o saldo conferido pelo RH: "Férias concluídas";
@@ -152,7 +157,7 @@
     const dozeMeses = calc.dataValida(ingresso) ? addMeses(ingresso, 12) : "";
     let codigo;
     if (agora) codigo = "deFerias";
-    else if (frente.length) codigo = "agendadas";
+    else if (frente.some((p) => !p.coletiva)) codigo = "agendadas";
     else if (r.disponiveis > 0) codigo = "pendentes";
     else if (dozeMeses && dozeMeses > hoje) codigo = "indisponivel";
     else if (diaDaConferencia(m)) codigo = "concluidas";

@@ -1,10 +1,10 @@
-// Solicitação de promoção (05/11/2026): a liderança direta ou a coordenação pede, a coordenação e o RH aprovam,
-// e o card cai no funil de vagas (77). Campos do negócio e layout do card (provisionamento), regras de quem vê e
+// Solicitação de promoção (05/11/2026): o card cai no funil de vagas (77). Até 11/12/2026 a liderança direta ou a
+// coordenação pedia e a coordenação e o RH aprovavam; desde então só a coordenação pede, e o pedido vai direto ao RH. Campos do negócio e layout do card (provisionamento), regras de quem vê e
 // quem decide, o formulário, o texto que vai para a timeline e o sino. Dados de demonstração, hoje = 08/10/2026.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const schema = require("../src/js/20-schema.js");
-const { provisionar, layoutComPromocao } = require("../src/js/30-provision.js");
+const { provisionar, layoutComPromocao, layoutComCamposDaVaga } = require("../src/js/30-provision.js");
 const dom = require("../src/js/50-dominio.js");
 const F = require("../src/js/52-formularios.js");
 const N = require("../src/js/54-notificacoes.js");
@@ -27,7 +27,7 @@ const SENIORIDADES = schema.OPCOES.senioridade;
 function pedidoBruno() {
   return {
     membroId: "2", UF_CRM_PR_ATUAL: "Imigração · Analista", UF_CRM_PR_NIVEL_ATU: "Analista I", UF_CRM_PR_NIVEL: "Analista II", UF_CRM_PR_SENIOR: "Pleno", UF_CRM_PR_CARGO: "",
-    UF_CRM_PR_DATA: "2026-11-01", UF_CRM_PR_REMUN: "Não", UF_CRM_PR_REAJUSTE: "10%", // digitado antes de trocar para "Não"
+    UF_CRM_PR_DATA: "2026-11-01",
     UF_CRM_PR_MOTIVO: "Conduz a carteira de vistos de estudante sozinho desde julho.", UF_CRM_PR_RESULT: "38 processos no trimestre, sem retrabalho.",
     UF_CRM_PR_RESPONS: "Revisa os dossiês dos estagiários.", UF_CRM_PR_COMPET: ["Organização", "Autonomia"], UF_CRM_PR_DESENV: "Atendimento direto a clientes corporativos.",
     UF_CRM_PR_IMPACTO: "Continuam com a pessoa", UF_CRM_PR_IMPAC_DSC: "", UF_CRM_PR_CIENTE: "Sim, já conversamos", UF_CRM_PR_OBS: "",
@@ -59,7 +59,7 @@ test("provisionamento: cria os campos da promoção e as seções no card do fun
   const pr = bx.estado.camposDeNegocio.filter((f) => /^UF_CRM_PR_/.test(f.FIELD_NAME));
   assert.equal(pr.length, schema.CAMPOS_PROMOCAO.length);
   // o que já existia não é recriado
-  assert.equal(bx.estado.chamadas.filter((c) => c.metodo === "crm.deal.userfield.add").length, schema.CAMPOS_PROMOCAO.length - 1);
+  assert.equal(bx.estado.chamadas.filter((c) => c.metodo === "crm.deal.userfield.add").length, schema.CAMPOS_PROMOCAO.length - 1 + schema.CAMPOS_VAGA_APP.length);
   const campo = (n) => pr.find((f) => f.FIELD_NAME === n);
   assert.equal(campo("UF_CRM_PR_SOLICIT").USER_TYPE_ID, "employee");
   assert.equal(campo("UF_CRM_PR_DATA").USER_TYPE_ID, "date");
@@ -67,12 +67,20 @@ test("provisionamento: cria os campos da promoção e as seções no card do fun
   assert.equal(campo("UF_CRM_PR_MOTIVO").SETTINGS.ROWS, 5);
   assert.equal(campo("UF_CRM_PR_NIVEL").SETTINGS, undefined);
   const criados = bx.estado.chamadas.filter((c) => c.metodo === "crm.deal.userfield.add").map((c) => c.params.fields);
-  assert.ok(criados.every((f) => f.MANDATORY === "N" && f.MULTIPLE === "N"), "campo de negócio vale para todos os funis: nunca obrigatório");
+  assert.ok(criados.every((f) => f.MANDATORY === "N"), "campo de negócio vale para todos os funis: nunca obrigatório");
+  assert.ok(criados.filter((f) => /^UF_CRM_PR_/.test(f.FIELD_NAME)).every((f) => f.MULTIPLE === "N"));
+  // os dois perfis da vaga (11/12/2026): lista de várias escolhas, com as 4 opções do formulário
+  const perfis = bx.estado.camposDeNegocio.find((f) => f.FIELD_NAME === "UF_CRM_RV_PERFIS");
+  assert.equal(perfis.USER_TYPE_ID, "enumeration");
+  assert.equal(perfis.MULTIPLE, "Y");
+  assert.equal(perfis.SETTINGS.DISPLAY, "CHECKBOX");
+  assert.deepEqual(perfis.LIST.map((i) => i.VALUE), schema.PERFIS_VAGA);
   assert.equal(campo("UF_CRM_PR_REAJUSTE").EDIT_FORM_LABEL.br, "Promoção: reajuste sugerido");
   // layout: as seções da promoção depois da primeira; os campos da vaga passam a aparecer só preenchidos
   const lay = bx.estado.layouts["77"];
   assert.deepEqual(lay.map((s) => s.name), ["main", "user_prpedido", "user_prjustif", "user_prdecisao", "user_rvstatus"]);
-  assert.deepEqual(lay[0].elements, [{ name: "TITLE", optionFlags: "1" }, { name: "UF_CRM_RV_VAGA", optionFlags: "0" }]);
+  // sem o perfil antigo no card, o campo novo dos dois perfis entra na primeira seção com campos da vaga
+  assert.deepEqual(lay[0].elements, [{ name: "TITLE", optionFlags: "1" }, { name: "UF_CRM_RV_VAGA", optionFlags: "0" }, { name: "UF_CRM_RV_PERFIS", optionFlags: "0" }]);
   assert.deepEqual(lay[4].elements, [{ name: "STAGE_ID", optionFlags: "1" }, { name: "UF_CRM_RV_FIT", optionFlags: "0" }]);
   assert.ok(lay.slice(1, 4).every((s) => s.elements.every((e) => e.optionFlags === "0" && /^UF_CRM_PR_/.test(e.name))));
   assert.equal(bx.estado.chamadas.filter((c) => c.metodo === "crm.deal.details.configuration.forceCommonScopeForAll").length, 1);
@@ -89,12 +97,12 @@ test("provisionamento: simular não grava; sem layout salvo não mexe no card; f
   assert.equal(bx.estado.camposDeNegocio.length, 0);
   assert.ok(r.relatorio.some((x) => x.metodo === "crm.deal.details.configuration.set" && x.simulado));
   assert.ok(r.relatorio.some((x) => x.metodo === "crm.deal.details.configuration.forceCommonScopeForAll" && x.simulado));
-  assert.equal(r.relatorio.filter((x) => x.metodo === "crm.deal.userfield.add").length, schema.CAMPOS_PROMOCAO.length);
+  assert.equal(r.relatorio.filter((x) => x.metodo === "crm.deal.userfield.add").length, schema.CAMPOS_PROMOCAO.length + schema.CAMPOS_VAGA_APP.length);
 
   const semLayout = criarBitrixFalso();
   await provisionar({ chamar: semLayout.chamar });
   assert.equal(semLayout.estado.chamadas.filter((c) => c.metodo === "crm.deal.details.configuration.set").length, 0);
-  assert.equal(semLayout.estado.camposDeNegocio.length, schema.CAMPOS_PROMOCAO.length);
+  assert.equal(semLayout.estado.camposDeNegocio.length, schema.CAMPOS_PROMOCAO.length + schema.CAMPOS_VAGA_APP.length);
 
   // recusa (mesmo de permissão) fica registrada e o resto segue: a configuração dos processos volta para ser gravada
   const recusa = criarBitrixFalso({ falharSe: (m) => (m === "crm.deal.userfield.list" ? "ACCESS_DENIED" : "") });
@@ -113,6 +121,18 @@ test("layoutComPromocao: já com as seções da promoção, ou sem layout salvo,
   const r = layoutComPromocao([{ name: "main", title: "x", elements: [{ name: "TITLE" }] }]);
   assert.deepEqual(r[0].elements, [{ name: "TITLE", optionFlags: "1" }]);
   assert.equal(r[0].type, "section");
+});
+
+test("layoutComCamposDaVaga: o perfil antigo vira o de dois perfis no mesmo lugar, com a mesma visibilidade", () => {
+  const lay = [{ name: "main", title: "Solicitação", type: "section", elements: [{ name: "TITLE", optionFlags: "1" }] },
+    { name: "user_perfil", title: "Perfil", type: "section", elements: [{ name: "UF_CRM_RV_COMP_TEC", optionFlags: "0" }, { name: "UF_CRM_RV_PERFIL", optionFlags: "1" }, { name: "UF_CRM_RV_EXPERIEN", optionFlags: "0" }] }];
+  const r = layoutComCamposDaVaga(lay);
+  assert.deepEqual(r[1].elements.map((e) => e.name + ":" + e.optionFlags), ["UF_CRM_RV_COMP_TEC:0", "UF_CRM_RV_PERFIS:1", "UF_CRM_RV_EXPERIEN:0"]);
+  assert.deepEqual(r[0].elements, lay[0].elements);
+  assert.equal(lay[1].elements[1].name, "UF_CRM_RV_PERFIL", "não mexe no layout recebido");
+  assert.equal(layoutComCamposDaVaga(r), null, "já com o campo novo: nada a mudar");
+  assert.equal(layoutComCamposDaVaga([]), null);
+  assert.equal(layoutComCamposDaVaga(null), null);
 });
 
 /* ---------------------------------------------------------------- regras */
@@ -146,9 +166,11 @@ test("domínio: quem acompanha, quem decide e para quem cada pessoa pode pedir",
   assert.equal(dom.decisorDaPromocao(ctx, "3", ana), "", "quem pediu não decide");
   assert.deepEqual(dom.promocoesAguardando(ctx, "2").map((x) => x.id), ["9011"]);
   assert.deepEqual(dom.promocoesAguardando(ctx, "6").map((x) => x.id), ["9012"]);
-  // a Carla pede para a equipe direta, menos a Fernanda (em encerramento); a Livia, para todo o setor; o RH, para ninguém
-  assert.deepEqual(dom.membrosParaPromover(ctx, "3").map((m) => m.id).sort(), ["1", "2", "3", "4", "6"]);
+  // só a coordenação pede (pedido do RH, 11/12/2026): a Livia, para todo o setor, menos quem está em encerramento;
+  // a Carla (liderança direta) e o RH, para ninguém
+  assert.deepEqual(dom.membrosParaPromover(ctx, "3"), []);
   assert.equal(dom.membrosParaPromover(ctx, "2").length, 12);
+  assert.ok(dom.membrosParaPromover(ctx, "2").every((m) => m.estagio !== "EM_ENCERRAMENTO"));
   assert.deepEqual(dom.membrosParaPromover(ctx, "6"), []);
   assert.deepEqual(dom.membrosParaPromover(ctx, ""), []);
   assert.equal(dom.papelNaPromocao(ctx, "3", ctx.idx.membro["1"]), "Liderança direta");
@@ -201,25 +223,28 @@ test("formulário: níveis e competências da Configuração; perguntas que só 
   assert.deepEqual(campo(semCfg, "UF_CRM_PR_COMPET").opcoes, F.COMPETENCIAS_PADRAO);
 
   const falta = F.faltando(def, {});
-  ["membroId", "UF_CRM_PR_ATUAL", "UF_CRM_PR_NIVEL", "UF_CRM_PR_DATA", "UF_CRM_PR_REMUN", "UF_CRM_PR_MOTIVO", "UF_CRM_PR_RESULT", "UF_CRM_PR_RESPONS",
+  ["membroId", "UF_CRM_PR_ATUAL", "UF_CRM_PR_NIVEL", "UF_CRM_PR_DATA", "UF_CRM_PR_MOTIVO", "UF_CRM_PR_RESULT", "UF_CRM_PR_RESPONS",
     "UF_CRM_PR_DESENV", "UF_CRM_PR_IMPACTO", "UF_CRM_PR_CIENTE"].forEach((k) => assert.ok(falta.includes(k), k));
   ["UF_CRM_PR_NIVEL_ATU", "UF_CRM_PR_SENIOR", "UF_CRM_PR_CARGO", "UF_CRM_PR_REAJUSTE", "UF_CRM_PR_COMPET", "UF_CRM_PR_IMPAC_DSC", "UF_CRM_PR_OBS"].forEach((k) => assert.ok(!falta.includes(k), k));
   assert.deepEqual(F.faltando(def, pedidoBruno()), []);
+  // a pergunta do reajuste saiu (pedido do RH, 11/12/2026); os campos continuam no funil, para os cards antigos
+  assert.equal(campo(def, "UF_CRM_PR_REMUN"), undefined);
+  assert.equal(campo(def, "UF_CRM_PR_REAJUSTE"), undefined);
+  assert.match(def.descricao, /^Este formulário formaliza a indicação de um membro para promoção, com os fatos que a sustentam\..*O app não avisa o membro\.$/);
   // atividades redistribuídas ou contratação: conte como fica a operação
   assert.deepEqual(F.faltando(def, Object.assign(pedidoBruno(), { UF_CRM_PR_IMPACTO: "Serão redistribuídas no time" })), ["UF_CRM_PR_IMPAC_DSC"]);
   assert.deepEqual(F.faltando(def, Object.assign(pedidoBruno(), { UF_CRM_PR_IMPACTO: "Será preciso contratar alguém" })), ["UF_CRM_PR_IMPAC_DSC"]);
 });
 
-test("formulário: o que vai para o card (o reajuste só com \"Sim\"; várias escolhas viram texto)", () => {
+test("formulário: o que vai para o card (sem o reajuste desde 11/12/2026; várias escolhas viram texto)", () => {
   const def = F.formPromocao({ niveis: dadosDemo().config.niveis, senioridades: SENIORIDADES });
-  const campos = F.camposDaPromocao(def, pedidoBruno());
-  assert.equal(campos.UF_CRM_PR_REAJUSTE, undefined, "escondido quando não há reajuste");
+  const campos = F.camposDaPromocao(def, Object.assign(pedidoBruno(), { UF_CRM_PR_REMUN: "Sim", UF_CRM_PR_REAJUSTE: "10%" }));
+  assert.equal(campos.UF_CRM_PR_REAJUSTE, undefined, "não é mais pergunta: não vai");
+  assert.equal(campos.UF_CRM_PR_REMUN, undefined);
   assert.equal(campos.UF_CRM_PR_COMPET, "Organização; Autonomia");
   assert.equal(campos.UF_CRM_PR_NIVEL, "Analista II");
   assert.equal(campos.UF_CRM_PR_CARGO, undefined, "vazio não vai");
   assert.equal(campos.membroId, undefined, "o membro vai como pessoa (UF_CRM_PR_MEMBRO), pela tela");
-  const comReajuste = F.camposDaPromocao(def, Object.assign(pedidoBruno(), { UF_CRM_PR_REMUN: "Sim" }));
-  assert.equal(comReajuste.UF_CRM_PR_REAJUSTE, "10%");
 });
 
 test("formulário: a conferência antes de enviar", () => {
@@ -257,12 +282,13 @@ test("formulário: o que o app já sabe do membro e o resumo mostrado no formul�
 test("timeline do card: o pedido inteiro e o histórico do membro, com os O2O", () => {
   const ctx = contexto("3");
   const def = F.formPromocao({ niveis: dadosDemo().config.niveis, senioridades: SENIORIDADES });
-  const t = F.textoPedidoPromocao(def, pedidoBruno(), { nome: "Bruno Teixeira", quem: "Carla Mendes", papel: "Liderança direta", data: "2026-10-08", aprovacao: "a coordenação (Livia Prado) e depois o RH" });
-  assert.match(t, /^\[B\]Solicitação de promoção de Bruno Teixeira\[\/B\]\nEnviada por Carla Mendes \(liderança direta\) em 08\/10\/2026, pelo app Gestão de Pessoas\.\nAprovação: a coordenação \(Livia Prado\) e depois o RH\./);
-  assert.match(t, /\[B\]2\. Proposta\[\/B\]\nNível proposto: Analista II\nSenioridade proposta: Pleno\nA partir de quando a promoção deve valer\? 01\/11\/2026\nA promoção vem com reajuste salarial\? Não/);
+  const t = F.textoPedidoPromocao(def, Object.assign(pedidoBruno(), { UF_CRM_PR_REAJUSTE: "10%" }), { nome: "Bruno Teixeira", quem: "Livia Prado", papel: "Coordenação", data: "2026-10-08", aprovacao: "pedida pela própria coordenação, vai direto ao RH" });
+  assert.match(t, /^\[B\]Solicitação de promoção de Bruno Teixeira\[\/B\]\nEnviada por Livia Prado \(coordenação\) em 08\/10\/2026, pelo app Gestão de Pessoas\.\nAprovação: pedida pela própria coordenação, vai direto ao RH\./);
+  assert.match(t, /\[B\]2\. Proposta\[\/B\]\nNível proposto: Analista II\nSenioridade proposta: Pleno\nA partir de quando a promoção deve valer\? 01\/11\/2026\n\n\[B\]3\./);
+  assert.ok(!/reajuste/i.test(t), "a pergunta do reajuste saiu");
   assert.match(t, /Por que esta pessoa está pronta para a promoção agora\?\nConduz a carteira/);
   assert.match(t, /Competências comportamentais que se destacam: Organização; Autonomia/);
-  assert.ok(!/10%/.test(t), "o reajuste escondido não vai");
+  assert.ok(!/10%/.test(t), "o reajuste não vai");
   assert.ok(!/Observações/.test(t), "pergunta em branco não vai");
   const comRegistro = F.textoPedidoPromocao(def, pedidoBruno(), { nome: "Bruno Teixeira", quem: "Carla Mendes", papel: "Liderança direta", registradoPor: "Helena Costa", data: "2026-10-08" });
   assert.match(comRegistro, /pelo app Gestão de Pessoas \(registrado por Helena Costa\)\.\n\n/);

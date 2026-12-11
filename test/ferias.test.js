@@ -107,18 +107,19 @@ test("férias pela política: o que não pode trava o pedido (60 dias, ciclo, di
   assert.deepEqual(r.erros, ["A escolha da semana de férias coletivas abre em 04/10/2027, a primeira segunda-feira de outubro."]);
 });
 
-test("férias desde 25/11/2026: vão direto para a liderança direta, que valida em até 2 dias úteis; o day off passa antes pelo RH", () => {
+test("férias (25/11/2026) e day off (11/12/2026): vão direto para a liderança direta, que valida em até 2 dias úteis", () => {
   const ctx = contexto("6");
   const bruno = pessoa(ctx, "101");
   assert.equal(F.estagioInicial({ tipo: "Férias" }, bruno), "AG_LIDERANCA");
-  assert.equal(F.estagioInicial({ tipo: "Day off" }, bruno), "NEW", "o day off segue o fluxo de 04/11");
+  assert.equal(F.estagioInicial({ tipo: "Day off" }, bruno), "AG_LIDERANCA", "pedido do RH de 11/12/2026: é o mesmo fluxo, e as regras o app garante");
   assert.equal(F.estagioInicial({ tipo: "Férias" }, Object.assign({}, bruno, { lideranca: "" })), "NEW", "sem liderança direta no Bitrix, o RH decide");
+  assert.equal(F.estagioInicial({ tipo: "Day off" }, Object.assign({}, bruno, { lideranca: "" })), "NEW");
   ctx.registros.ferias.push({ id: "391", titulo: "Férias · Bruno Teixeira", responsavel: "101", lideranca: "3", autor: "101", tipo: "Férias", inicio: "2027-02-08", fim: "2027-03-02", dias: 23,
     estagio: "AG_LIDERANCA", regrasLidasEm: "2026-10-08T09:00:00-03:00", criadoEm: "2026-10-08T09:00:00-03:00" });
   dom.indexar(ctx);
   const p = ctx.idx.porId.ferias["391"];
   assert.equal(F.semRH(p), true);
-  assert.equal(F.semRH(ctx.idx.porId.ferias["301"]), false, "o day off do Bruno passou pelo RH");
+  assert.equal(F.semRH(ctx.idx.porId.ferias["301"]), false, "o day off do Bruno, de antes de 11/12/2026, passou pelo RH");
   // pedido em 08/10 (quinta): 2 dias úteis, e 12/10 é feriado
   assert.equal(F.prazoLideranca(ctx, p), "2026-10-13");
   assert.deepEqual(F.situacao(ctx, p), { texto: "Aguardando a liderança", cor: "ambar", prazo: "2026-10-13" });
@@ -134,6 +135,73 @@ test("férias desde 25/11/2026: vão direto para a liderança direta, que valida
   Object.assign(ctx.registros.ferias.find((x) => x.id === "391"), { estagio: "SUCCESS", liderancaDecisao: "Aprovada", liderancaEm: "2026-10-09T10:00:00-03:00" });
   dom.indexar(ctx);
   assert.equal(N.notificacoesDe(ctx, "101").find((n) => n.id === "ferias-lid-391").texto, "A sua liderança validou. O período está na agenda da equipe.");
+});
+
+test("semana de férias coletivas (pedido do RH de 11/12/2026): vai só para o RH, também a que ficou com a liderança; a do RH já nasce aprovada", () => {
+  const ctx = contexto("6");
+  const bruno = pessoa(ctx, "101"), helena = pessoa(ctx, "6");
+  assert.deepEqual([bruno.rh, helena.rh, bruno.liderancaDireta], [false, true, "3"]);
+  assert.equal(F.estagioInicial({ tipo: "Férias", coletiva: true }, bruno), "NEW", "não passa pela liderança");
+  assert.equal(F.estagioInicial({ tipo: "Férias", coletiva: true }, Object.assign({}, bruno, { lideranca: "" })), "NEW");
+  assert.equal(F.estagioInicial({ tipo: "Férias", coletiva: true }, helena), "SUCCESS", "quem é do RH não pede a si mesmo");
+  // um pedido novo e um que ficou com a liderança antes da mudança (aguardava a liderança)
+  ctx.registros.ferias.push(
+    { id: "395", titulo: "Férias · Bruno Teixeira", responsavel: "101", lideranca: "3", autor: "101", tipo: "Férias", coletiva: true, inicio: "2026-12-21", fim: "2026-12-25", dias: 5,
+      estagio: "NEW", regrasLidasEm: "2026-10-08T09:00:00-03:00", criadoEm: "2026-10-08T09:00:00-03:00" },
+    { id: "396", titulo: "Férias · Ana Ribeiro", responsavel: "100", lideranca: "3", autor: "100", tipo: "Férias", coletiva: true, inicio: "2026-12-28", fim: "2027-01-01", dias: 5,
+      estagio: "AG_LIDERANCA", regrasLidasEm: "2026-10-07T09:00:00-03:00", criadoEm: "2026-10-07T09:00:00-03:00" });
+  dom.indexar(ctx);
+  const novo = ctx.idx.porId.ferias["395"], antigo = ctx.idx.porId.ferias["396"];
+  assert.deepEqual([F.semRH(novo), F.semRH(antigo)], [false, false], "a semana coletiva nunca vai direto para a liderança");
+  assert.equal(F.situacao(ctx, antigo).texto, "Aguardando o RH");
+  assert.deepEqual(F.paraRH(ctx).filter((x) => x.coletiva).map((x) => x.id), ["396", "395"], "do mais antigo ao mais novo");
+  assert.ok(!F.paraLideranca(ctx, "3").some((x) => x.coletiva), "a Carla não decide a semana coletiva");
+  assert.deepEqual([F.decisorDoPedido(ctx, "6", true, antigo), F.decisorDoPedido(ctx, "3", false, antigo), F.decisorDoPedido(ctx, "3", false, novo)], ["rh", "", ""]);
+  // o sino: o RH tem a ação; a liderança só fica sabendo
+  const doRH = N.notificacoesDe(ctx, "6").find((n) => n.id === "ferias-pedido-396");
+  assert.ok(doRH && doRH.acao === true && /^A semana coletiva é decidida pelo RH, até /.test(doRH.texto), JSON.stringify(doRH));
+  const daCarla = N.notificacoesDe(ctx, "3").find((n) => n.id === "ferias-pedido-396");
+  assert.ok(daCarla && !daCarla.acao && daCarla.texto === "A semana coletiva é decidida pelo RH.", JSON.stringify(daCarla));
+  // o RH aprova: a pessoa e a liderança ficam sabendo, sem ação para ninguém
+  Object.assign(ctx.registros.ferias.find((x) => x.id === "396"), { estagio: "SUCCESS", rhDecisao: "Aprovada", rhEm: "2026-10-09T10:00:00-03:00" });
+  dom.indexar(ctx);
+  const aCarla = N.notificacoesDe(ctx, "3").find((n) => n.id === "ferias-rh-396");
+  assert.ok(aCarla && !aCarla.acao && aCarla.titulo === "O RH aprovou a semana coletiva de Ana Ribeiro", JSON.stringify(aCarla));
+  assert.match(N.notificacoesDe(ctx, "100").find((n) => n.id === "ferias-rh-396").titulo, /^Aprovado: /);
+  assert.equal(F.situacao(ctx, ctx.idx.porId.ferias["396"]).texto, "Aprovado");
+});
+
+test("escala das semanas coletivas pelo RH (11/12/2026): uma linha por pessoa; criar, aprovar o pedido em andamento e trocar a semana", () => {
+  // o calendário da escala: o do dia, até a semana do Ano-Novo dele passar
+  assert.deepEqual(["2026-10-08", "2026-12-11", "2027-01-01", "2027-01-02"].map((d) => F.cicloDaEscala(d).ano), [2026, 2026, 2026, 2027]);
+  const ctx = contexto("6");
+  const ciclo = F.cicloDaEscala(ctx.hoje);
+  // a Fernanda saiu do app (o item dela no Membros foi encerrado)
+  ctx.registros.membros.find((m) => m.responsavel === "104").estagio = "SUCCESS";
+  ctx.registros.ferias.push(
+    { id: "395", responsavel: "101", lideranca: "3", tipo: "Férias", coletiva: true, inicio: "2026-12-21", fim: "2026-12-25", estagio: "NEW", regrasLidasEm: "2026-10-08T09:00:00-03:00", criadoEm: "2026-10-08T09:00:00-03:00" },
+    { id: "396", responsavel: "100", lideranca: "3", tipo: "Férias", coletiva: true, inicio: "2026-12-28", fim: "2027-01-01", estagio: "SUCCESS", criadoEm: "2026-10-01T09:00:00-03:00" },
+    // não contam: a do ano anterior e a devolvida
+    { id: "397", responsavel: "110", lideranca: "4", tipo: "Férias", coletiva: true, inicio: "2025-12-22", fim: "2025-12-26", estagio: "SUCCESS", criadoEm: "2025-10-01T09:00:00-03:00" },
+    { id: "398", responsavel: "111", lideranca: "4", tipo: "Férias", coletiva: true, inicio: "2026-12-21", fim: "2026-12-25", estagio: "FAIL", regrasLidasEm: "2026-10-02T09:00:00-03:00", criadoEm: "2026-10-02T09:00:00-03:00" });
+  dom.indexar(ctx);
+  const linhas = F.escalaColetiva(ctx, ciclo);
+  assert.equal(linhas.length, 18, "as 19 pessoas da demonstração, menos a Fernanda");
+  assert.ok(!linhas.some((l) => l.uid === "104"));
+  assert.deepEqual(linhas.map((l) => l.nome), linhas.map((l) => l.nome).slice().sort((a, b) => a.localeCompare(b, "pt-BR")), "por nome");
+  const de = (uid) => { const l = linhas.find((x) => x.uid === uid); return [l.item ? l.item.id : null, l.semana, l.pendente, l.lideranca, l.area]; };
+  assert.deepEqual(de("101"), ["395", 1, true, "3", "Soluções"]);
+  assert.deepEqual(de("100"), ["396", 2, false, "3", "Soluções"]);
+  assert.deepEqual(de("110"), [null, 0, false, "4", "Soluções"]);
+  assert.deepEqual(de("111"), [null, 0, false, "4", "Soluções"]);
+  assert.deepEqual(de("6"), [null, 0, false, "1", "Financeiro e RH"]);
+  // o plano: sem escolha, nada muda; aprovar vale mesmo com a mesma semana; a aprovada só muda se a semana trocar
+  const plano = F.planoDaEscala(linhas, { "101": "2", "100": 1, "110": 2, "111": "", "112": 0, "3": "1", "999": 1 });
+  assert.deepEqual(plano.criar, [{ uid: "3", semana: 1 }, { uid: "110", semana: 2 }]);
+  assert.deepEqual(plano.aprovar.map((x) => [x.item.id, x.semana]), [["395", 2]]);
+  assert.deepEqual(plano.mudar.map((x) => [x.item.id, x.semana]), [["396", 1]]);
+  assert.deepEqual(F.planoDaEscala(linhas, { "100": 2, "101": 1 }), { criar: [], aprovar: [{ item: linhas.find((l) => l.uid === "101").item, semana: 1 }], mudar: [] });
+  assert.deepEqual(F.planoDaEscala(linhas, null), { criar: [], aprovar: [], mudar: [] });
 });
 
 test("períodos bloqueados pela liderança (25/11/2026): valem para a equipe direta, não são ausência e não avisam ninguém", () => {
@@ -251,23 +319,31 @@ test("férias: as datas de início do formulário e as datas da equipe (quem ped
   assert.ok(daAna.indexOf("Início após 12 meses de contrato") >= 0);
 });
 
-test("day off: mês do aniversário, longe de feriado e das férias", () => {
+test("day off: mês do aniversário, longe de feriado e das férias; desde 11/12/2026, fora da regra não sai (nem com justificativa)", () => {
   const ctx = contexto("101"); // Bruno faz aniversário em 03/11
   const bruno = pessoa(ctx, "101");
   let r = F.conferirPedido(ctx, { tipo: "Day off", motivoDayOff: "Aniversário", inicio: "2026-11-24" }, bruno);
-  assert.ok(r.fora.some((x) => /já há um day off de aniversário em 2026/i.test(x)), "Bruno já pediu o de 13/11");
+  assert.ok(r.erros.some((x) => /já há um day off de aniversário em 2026/i.test(x)), "Bruno já pediu o de 13/11");
+  assert.ok(!r.erros.some((x) => /justificativa/.test(x)), "não pede justificativa: o pedido vai direto para a liderança, e a regra trava");
   r = F.conferirPedido(ctx, { tipo: "Day off", motivoDayOff: "Aniversário", inicio: "2026-11-19", justificativa: "x" }, bruno);
-  assert.ok(r.fora.some((x) => /20\/11\/2026/.test(x)), "véspera da Consciência Negra");
+  assert.ok(r.erros.some((x) => /20\/11\/2026/.test(x)), "véspera da Consciência Negra");
+  assert.deepEqual(r.fora, []);
   r = F.conferirPedido(ctx, { tipo: "Day off", motivoDayOff: "Aniversário", inicio: "2026-12-09", justificativa: "x" }, bruno);
-  assert.ok(r.fora.some((x) => /mês do aniversário \(novembro\)/.test(x)));
+  assert.ok(r.erros.some((x) => /mês do aniversário \(novembro\)/.test(x)));
   // logo depois das férias da Ana (07/12 a 21/12, segunda): 22/12 encosta
   const ctxAna = contexto("100");
   r = F.conferirPedido(ctxAna, { tipo: "Day off", motivoDayOff: "Desempenho", inicio: "2026-12-22", justificativa: "x" }, pessoa(ctxAna, "100"));
-  assert.ok(r.fora.some((x) => /logo antes ou logo depois das férias/.test(x)), r.fora.join(" | "));
-  // sem aniversário cadastrado: o app avisa, e o RH confere
+  assert.ok(r.erros.some((x) => /logo antes ou logo depois das férias/.test(x)), r.erros.join(" | "));
+  // sem aniversário cadastrado: não sai, e o app diz onde cadastrar
   r = F.conferirPedido(ctx, { tipo: "Day off", motivoDayOff: "Aniversário", inicio: "2026-11-24", justificativa: "x" }, Object.assign({}, bruno, { aniversario: "" }));
-  assert.ok(r.fora.some((x) => /não está cadastrado/.test(x)));
+  assert.ok(r.erros.some((x) => /não está cadastrado.*"Meu aniversário", na tela de Ausências Programadas/.test(x)), r.erros.join(" | "));
   assert.ok(F.conferirPedido(ctx, { tipo: "Day off", inicio: "2026-11-24" }, bruno).erros.some((x) => /motivo/.test(x)));
+  // dentro da regra: sai sem erro
+  r = F.conferirPedido(contexto("100"), { tipo: "Day off", motivoDayOff: "Desempenho", inicio: "2026-11-24" }, pessoa(contexto("100"), "100"));
+  assert.deepEqual([r.erros, r.fora], [[], []], JSON.stringify(r));
+  // as férias continuam com os pontos fora da política, que pedem justificativa
+  r = F.conferirPedido(ctx, { tipo: "Férias", inicio: "2026-11-02", fim: "2026-11-06", cobertura: "x" }, Object.assign({}, bruno, { contrato: "CLT" }));
+  assert.ok(r.fora.length && r.erros.some((x) => /justificativa/.test(x)), JSON.stringify(r));
 });
 
 test("pausa contratual: até 7 dias, só PJ e associação, sempre com justificativa", () => {
@@ -448,10 +524,13 @@ test("grupo que não tira férias junto (pedido do RH, 07/12/2026): direto para 
   assert.deepEqual([carla.lideranca, carla.grupo], ["1", true]);
   assert.equal(F.estagioInicial({ tipo: "Day off" }, carla), "AG_LIDERANCA");
   assert.equal(F.estagioInicial({ tipo: "Férias" }, carla), "AG_LIDERANCA");
-  // para os outros, nada muda: o day off da Ana passa pelo RH, e a liderança dela continua a Carla
+  // a semana coletiva não vai para quem valida: vai para o RH (11/12/2026), com a liderança da estrutura no item
+  assert.equal(F.estagioInicial({ tipo: "Férias", coletiva: true }, carla), "NEW");
+  assert.equal(carla.liderancaDireta, "2");
+  // para os outros, nada muda: a liderança da Ana continua a Carla (e o day off dela também vai direto, desde 11/12/2026)
   const ana = pessoa(ctx, "100");
-  assert.deepEqual([ana.lideranca, ana.grupo], ["3", false]);
-  assert.equal(F.estagioInicial({ tipo: "Day off" }, ana), "NEW");
+  assert.deepEqual([ana.lideranca, ana.grupo, ana.liderancaDireta], ["3", false, "3"]);
+  assert.equal(F.estagioInicial({ tipo: "Day off" }, ana), "AG_LIDERANCA");
   assert.deepEqual(F.reservasDaEquipe(ctx, "100"), F.reservasDaEquipe(contexto("6"), "100"), "a equipe da Carla continua igual");
   // as reservas de quem está no grupo são as das outras pessoas do grupo, de qualquer setor
   ctx.registros.ferias.push(

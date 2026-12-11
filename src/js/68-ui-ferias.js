@@ -19,6 +19,9 @@
    Desde 25/11/2026 (texto novo do RH para a seção de férias): as férias vão direto para a liderança direta, sem o
    passo do RH e sem o e-mail; os períodos começam numa segunda-feira; a liderança bloqueia períodos de alta demanda
    ("Períodos bloqueados"); a semana coletiva é preferência, e a liderança vê a prioridade por tempo de contrato.
+   Desde 11/12/2026 (pedidos do RH): o day off também vai direto para a liderança direta, sem o e-mail; a semana de
+   férias coletivas vai só para o RH; e o RH registra a escala do ano em "Semanas coletivas" (68-ui-coletivas.js).
+   O título da política virou "Políticas de Ausências Programadas".
    Mora aqui também o "Meu aniversário" (perfil do Bitrix), que o day off de aniversário usa.
    ===================================================================================== */
 (function (raiz) {
@@ -64,9 +67,10 @@
     const par = (lista) => (lista || []).map((t) => "<p>" + esc(t) + "</p>").join("");
     return R.map((b) => "<h5>" + esc(b.t) + "</h5>" + par(b.p) + (b.itens ? "<ul>" + b.itens.map(itemRegra).join("") + "</ul>" : "") + par(b.depois)).join("");
   }
-  /** Como o pedido anda: as férias, pelo "Como solicitar" do RH (25/11/2026); o day off, pelo fluxo de 04/11 */
+  /** Como o pedido anda: as férias, pelo "Como solicitar" do RH (25/11/2026), e o day off também desde 11/12/2026 ("é o
+      mesmo fluxo"); a pausa contratual dos pedidos antigos, pelo fluxo de 04/11 */
   function fluxoHtml(tipo) {
-    if (tipo === "Férias") {
+    if (tipo === "Férias" || tipo === "Day off") {
       const C = F.POLITICA.comoSolicitar;
       return "<p>" + esc(C.intro) + "</p><ol>" + C.passos.map((x) => "<li><b>" + esc(x[0]) + ".</b> " + esc(x[1]) + "</li>").join("") + "</ol>" +
         "<p><b>Importante:</b> " + esc(C.importante) + "</p>";
@@ -76,9 +80,10 @@
   /** A política inteira (as férias, o day off e os feriados), para consultar a qualquer hora */
   function politicaHtml(aberta) {
     const P = F.POLITICA;
-    return '<details class="card politica"' + (aberta ? " open" : "") + '><summary>' + icone("manual", 15) + " Políticas de Férias e Ausências</summary>" +
+    return '<details class="card politica"' + (aberta ? " open" : "") + '><summary>' + icone("manual", 15) + " Políticas de Ausências Programadas</summary>" +
       '<div class="corpo-politica"><h4>Férias · regras gerais</h4>' + regrasDoTipoHtml("Férias") + "<h4>Férias · como solicitar</h4>" + fluxoHtml("Férias") +
-      "<h4>Day off</h4>" + regrasDoTipoHtml("Day off") + "<h5>Como o pedido de day off anda</h5>" + fluxoHtml("Day off") +
+      "<h4>Day off</h4>" + regrasDoTipoHtml("Day off") + "<h5>Como solicitar</h5><p>O mesmo fluxo das férias: o app confere as regras e a sua liderança direta valida.</p>" +
+      "<h4>Semana de férias coletivas</h4><p>A escolha da semana vai para o RH, que aprova.</p>" +
       "<h4>Feriados</h4><ul>" + P.feriados.map(itemRegra).join("") + "</ul>" +
       '<p class="muted" style="font-size:12px">Dúvidas: ' + esc(F.EMAIL_RH) + ".</p></div></details>";
   }
@@ -133,6 +138,8 @@
     if (partes[0] === "agenda") return telaAgenda();
     // saldos de pausa remunerada de todos, para o RH (mensagem do RH de 01/12/2026; 68-ui-saldo.js)
     if (partes[0] === "saldos") return GP.telas.saldo.tela();
+    // a escala das semanas coletivas, para o RH (11/12/2026; 68-ui-coletivas.js)
+    if (partes[0] === "coletivas") return GP.telas.coletivas.tela();
     if (partes[0]) return telaPedido(partes[0]);
     const ctx = E().ctx, eu = E().eu, visao = E().visao;
     const id = String(eu.id);
@@ -154,7 +161,8 @@
       (semEstrutura() ? "" : '<button class="btn" data-acao="pedir-ferias">' + icone("mais", 15) + " Pedir férias ou ausência</button>") +
       (ehRH() && !semEstrutura() ? '<button class="btn sec" data-acao="registrar-ausencia">Registrar ausência</button>' : "") +
       (visao !== "membro" ? '<a class="btn sec" href="#/ferias/agenda">Agenda de férias</a>' : "") +
-      (ehRH() ? '<a class="btn sec" href="#/ferias/saldos">Saldos</a>' : ""));
+      (ehRH() ? '<a class="btn sec" href="#/ferias/saldos">Saldos</a>' : "") +
+      (ehRH() && !semEstrutura() ? '<a class="btn sec" href="#/ferias/coletivas">Semanas coletivas</a>' : ""));
     if (semEstrutura()) {
       h += '<div class="aviso-atencao" style="margin-bottom:16px"><b>A tabela "Férias e ausências" ainda não existe no CRM do Bitrix.</b> ' +
         (eu.admin ? 'Abra <a href="#/config">Configuração</a> e clique em "Criar ou completar a estrutura".' : "Avise o TI: falta criar a estrutura no Bitrix.") + "</div>";
@@ -197,8 +205,9 @@
     let acoes = "";
     if (decide === "rh") acoes += '<button class="btn" data-acao="decidir-ferias" data-id="' + esc(p.id) + '" data-decisao="Aprovada">Autorizar</button><button class="btn sec" data-acao="decidir-ferias" data-id="' + esc(p.id) + '" data-decisao="Recusada">Devolver</button>';
     if (decide === "lideranca") acoes += '<button class="btn" data-acao="decidir-ferias" data-id="' + esc(p.id) + '" data-decisao="Aprovada">Validar</button><button class="btn sec" data-acao="decidir-ferias" data-id="' + esc(p.id) + '" data-decisao="Recusada">Devolver</button>';
-    // as férias não levam mais o e-mail ao RH (texto do RH de 25/11/2026: tudo pelo app); o day off, sim
-    if (meu && doApp && emAndamento(p) && !p.emailEnviadoEm && p.tipo !== "Férias") acoes += '<button class="btn sec" data-acao="email-do-pedido" data-id="' + esc(p.id) + '">' + icone("email", 14) + " E-mail ao RH</button>";
+    // as férias não levam mais o e-mail ao RH (texto do RH de 25/11/2026: tudo pelo app), e o day off direto para a
+    // liderança também não (11/12/2026): o e-mail fica para o pedido que aguarda o RH
+    if (meu && doApp && emAndamento(p) && !p.emailEnviadoEm && p.tipo !== "Férias" && p.estagio === "NEW") acoes += '<button class="btn sec" data-acao="email-do-pedido" data-id="' + esc(p.id) + '">' + icone("email", 14) + " E-mail ao RH</button>";
     if (meu && emAndamento(p)) acoes += '<button class="btn link" data-acao="cancelar-ferias" data-id="' + esc(p.id) + '">Cancelar o pedido</button>';
     if (ehRH() && !doApp) acoes += '<button class="btn sec" data-acao="registrar-ausencia" data-id="' + esc(p.id) + '">Editar</button>';
     // o RH ajusta o saldo de pausa remunerada da pessoa direto do pedido (07/12/2026)
@@ -207,14 +216,17 @@
     if (ehRH()) acoes += '<button class="btn link excluir" data-acao="excluir-ausencia" data-id="' + esc(p.id) + '">' + icone("lixeira", 14) + " Excluir</button>";
     let h = c.voltar("#/ferias", "Ausências Programadas") + c.cabecalho("ferias", tipoNaTela(p) + " · " + quem.nome, "<span>" + c.tag(s.texto, s.cor) + "</span><span>" + esc(F.periodo(p)) + "</span>", acoes);
     if (incompleto(p)) h += '<div class="aviso-erro" style="margin-bottom:16px">' + esc(TEXTO_INCOMPLETO) + (ehRH() ? " O RH também pode excluir o pedido." : "") + "</div>";
-    // passou (ou passa) pelo RH: o day off, as férias de antes de 25/11 e as de quem não tem liderança direta
-    const comRH = p.tipo !== "Férias" || p.estagio === "NEW" || !!p.rhDecisao;
+    // passou (ou passa) pelo RH: o day off de antes de 11/12, as férias de antes de 25/11, as de quem não tem liderança
+    // direta e a semana coletiva (só o RH, desde 11/12/2026)
+    const coletiva = F.ehColetiva(p);
+    const comRH = coletiva || p.estagio === "NEW" || !!p.rhDecisao;
     if (doApp) {
-      const passos = [["Pedido", true], comRH ? ["RH autoriza", !!p.rhDecisao] : ["Conferência do app", true], ["Liderança valida", !!p.liderancaDecisao], ["Na agenda", p.estagio === "SUCCESS"]];
-      const atual = p.estagio === "NEW" ? 1 : p.estagio === "AG_LIDERANCA" ? 2 : -1;
+      const passos = coletiva ? [["Pedido", true], ["RH aprova", !!p.rhDecisao], ["Na agenda", p.estagio === "SUCCESS"]]
+        : [["Pedido", true], comRH ? ["RH autoriza", !!p.rhDecisao] : ["Conferência do app", true], ["Liderança valida", !!p.liderancaDecisao], ["Na agenda", p.estagio === "SUCCESS"]];
+      const atual = p.estagio === "NEW" || (coletiva && p.estagio === "AG_LIDERANCA") ? 1 : p.estagio === "AG_LIDERANCA" ? 2 : -1;
       h += '<div class="card"><div class="passos">' + passos.map((x, i) => '<span class="p ' + (x[1] && i !== atual ? "feito" : i === atual ? "atual" : "") + '">' + x[0] + "</span>").join("") +
         (p.estagio === "FAIL" ? '<span class="p">' + esc(s.texto) + "</span>" : "") + "</div>" +
-        (s.prazo && emAndamento(p) ? '<p class="muted" style="font-size:12px;margin:8px 0 0">' + (p.estagio === "NEW" ? "O RH autoriza até " : "A liderança valida até ") + calc.fmtDataAno(s.prazo) + ".</p>" : "") + "</div>";
+        (s.prazo && emAndamento(p) ? '<p class="muted" style="font-size:12px;margin:8px 0 0">' + (coletiva ? "O RH aprova até " : p.estagio === "NEW" ? "O RH autoriza até " : "A liderança valida até ") + calc.fmtDataAno(s.prazo) + ".</p>" : "") + "</div>";
     }
     // a conferência que o protótipo do RH mostra a quem decide: contrato, 12 meses, equipe (com nomes) e a autorização do RH
     if (p.tipo === "Férias" && (ehRH() || E().visao !== "membro") && String(p.responsavel) !== String(eu.id)) {
@@ -230,7 +242,7 @@
     h += '<div class="card"><h3>' + (doApp ? "Pedido" : "Ausência registrada pelo RH") + "</h3>" + c.dados([["Pessoa", quem.nome], ["Tipo", tipoNaTela(p) + (p.motivoDayOff ? " (" + p.motivoDayOff.toLowerCase() + ")" : "")], ["Período", F.periodo(p)],
       calc.dataValida(fim) ? ["Volta em", calc.fmtDiaSemana(calc.voltaEm(fim, fer)) + ", " + calc.fmtDataAno(calc.voltaEm(fim, fer))] : null, [F.noGrupo(ctx, p.responsavel) ? "Quem valida (grupo de férias)" : "Liderança direta", lid],
       doApp ? ["Pedido em", calc.fmtDataAno(p.criadoEm)] : ["Registrada por", dom.pessoa(ctx, p.autor || p.criadoPor).nome + (p.criadoEm ? " em " + calc.fmtDataAno(p.criadoEm) : "")],
-      doApp && (p.tipo !== "Férias" || p.emailEnviadoEm) ? ["E-mail ao RH", p.emailEnviadoEm ? "enviado em " + calc.fmtDataAno(p.emailEnviadoEm) : "não enviado pelo app"] : null]) +
+      doApp && (p.emailEnviadoEm || (p.tipo !== "Férias" && !F.semRH(p))) ? ["E-mail ao RH", p.emailEnviadoEm ? "enviado em " + calc.fmtDataAno(p.emailEnviadoEm) : "não enviado pelo app"] : null]) +
       '<div class="sci" style="margin-top:14px">' + c.textoRegistro("Cobertura das atividades", p.cobertura) + c.textoRegistro(doApp && p.foraDaPolitica ? "Justificativa" : "Observação", p.justificativa) + "</div></div>";
     if (doApp && (p.rhDecisao || p.liderancaDecisao || p.canceladaEm)) {
       h += '<div class="card"><h3>Respostas</h3><div class="sci">' +
@@ -272,16 +284,19 @@
     const rh = quem === "rh";
     const aprovada = d.decisao === "Aprovada";
     const agora = new Date().toISOString();
-    // sem liderança direta (ninguém acima no Bitrix), ou quando a liderança é quem decide pelo RH, a aprovação do RH fecha o pedido
-    const fechaNoRH = !p.lideranca || String(p.lideranca) === String(E().eu.id);
+    // sem liderança direta (ninguém acima no Bitrix), quando a liderança é quem decide pelo RH, ou na semana coletiva (só o
+    // RH, desde 11/12/2026), a aprovação do RH fecha o pedido
+    const coletiva = F.ehColetiva(p);
+    const fechaNoRH = coletiva || !p.lideranca || String(p.lideranca) === String(E().eu.id);
     const dados = rh ? { rhDecisao: d.decisao, rhEm: agora, rhComentario: comentario, estagio: aprovada ? (fechaNoRH ? "SUCCESS" : "AG_LIDERANCA") : "FAIL" }
       : { liderancaDecisao: d.decisao, liderancaEm: agora, liderancaComentario: comentario, estagio: aprovada ? "SUCCESS" : "FAIL" };
-    if (rh && aprovada && fechaNoRH && p.lideranca) Object.assign(dados, { liderancaDecisao: "Aprovada", liderancaEm: agora, liderancaComentario: F.CONFIRMADO_PELO_RH });
+    if (rh && aprovada && fechaNoRH && p.lideranca && !coletiva) Object.assign(dados, { liderancaDecisao: "Aprovada", liderancaEm: agora, liderancaComentario: F.CONFIRMADO_PELO_RH });
     const nome = dom.pessoa(ctx, p.responsavel).nome;
     const oque = oQue(p);
     ui.salvar(el, async () => {
       const it = await ui.atualizar("ferias", p.id, dados);
       if (rh) {
+        if (coletiva && p.lideranca && String(p.lideranca) !== String(E().eu.id)) await GP.app.avisar([p.lideranca], "O RH " + (aprovada ? "aprovou" : "devolveu") + " a " + oque + " de " + nome + ".");
         if (p.lideranca && !fechaNoRH) await GP.app.avisar([p.lideranca], aprovada ? "O RH autorizou o pedido de " + oque + " de " + nome + ". Valide até " + calc.fmtData(F.prazoLideranca(ctx, it)) + " no app Gestão de Pessoas → Ausências Programadas." : "O RH devolveu o pedido de " + oque + " de " + nome + ".");
         await GP.app.avisar([p.responsavel], aprovada ? (it.estagio === "SUCCESS" ? "Aprovado: o seu pedido de " + oque + " está na agenda da equipe." : "O RH autorizou o seu pedido de " + oque + ". Falta a validação da sua liderança.")
           : "O RH devolveu o seu pedido de " + oque + ": " + comentario + ". A data voltou a ficar livre.");
@@ -337,7 +352,7 @@
     const p = el && el.dataset.id ? pedido(el.dataset.id) : null;
     ui.abrirPainel({
       titulo: p ? "Editar a ausência" : "Registrar ausência",
-      sub: "Para uma ausência combinada fora do app. Ela entra já aprovada na Agenda da equipe, e a pessoa e a liderança direta recebem o aviso.",
+      sub: "Para uma ausência combinada fora do app. Ela entra já aprovada na Agenda da equipe, e a pessoa e a liderança direta recebem o aviso. A semana de férias coletivas de cada pessoa vai em Semanas coletivas.",
       corpo: formAusencia(p),
       rodape: '<button class="btn" data-acao="salvar-ausencia"' + (p ? ' data-id="' + esc(p.id) + '"' : "") + ">" + (p ? "Salvar" : "Registrar") + '</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
       aoAbrir: (painel) => ligarFormAusencia(painel, p ? p.id : ""),
@@ -390,7 +405,7 @@
   function regrasHtml(tipo) {
     if (!tipo) return "";
     return '<div class="regras"><div class="rotulo">Regras de ' + esc(F.NOME_TIPO[tipo]) + "</div>" + regrasDoTipoHtml(tipo) +
-      '<div class="rotulo">' + (tipo === "Férias" ? "Como solicitar" : "Como o pedido anda") + "</div>" + fluxoHtml(tipo) +
+      '<div class="rotulo">' + (tipo === "Férias" || tipo === "Day off" ? "Como solicitar" : "Como o pedido anda") + "</div>" + fluxoHtml(tipo) +
       '<label class="escolha li-regras"><input type="checkbox" name="lido"><span>Li as regras de ' + esc(F.NOME_TIPO[tipo]) + " e o fluxo do pedido</span></label></div>";
   }
   /** O modo do formulário: o tipo, e as férias pela política (PJ e associação) ou pela lei (CLT e estágio) */
@@ -409,14 +424,18 @@
         '<div' + so("Pausa contratual,Férias-lei") + ">" + c.campo({ nome: "fim", rotulo: "Último dia", tipo: "data", min: ctx.hoje }) + "</div></div>" +
         '<div id="periodo-ferias" class="muted" style="font-size:12.5px;margin:-6px 0 14px"></div></div>' +
       '<div' + so("Férias-lei,Pausa contratual") + ">" + c.campo({ nome: "cobertura", rotulo: "Como as suas atividades ficam cobertas no período?", tipo: "textoLongo", ajuda: "A política pede cobertura do time no período: quem assume o quê." }) + "</div>" +
-      '<div' + so(comDatas) + ">" + c.campo({ nome: "justificativa", rotulo: "Justificativa", tipo: "textoLongo", opcional: true, ajuda: "Obrigatória quando o pedido tem pontos fora da política." }) +
+      '<div' + so(comDatas) + ">" +
+        // o day off não sai fora da regra (11/12/2026): no lugar da justificativa, uma observação opcional
+        '<div' + so("Pausa contratual,Férias-lei") + ">" + c.campo({ nome: "justificativa", rotulo: "Justificativa", tipo: "textoLongo", opcional: true, ajuda: "Obrigatória quando o pedido tem pontos fora da política." }) + "</div>" +
+        '<div' + so("Day off") + ">" + c.campo({ nome: "observacaoDayOff", rotulo: "Observação para a liderança", tipo: "textoLongo", opcional: true }) + "</div>" +
         '<div class="grupo-form"><div class="rotulo-grupo">Conferência com a política</div><div id="conferencia-ferias" class="muted">Preencha o período.</div></div></div></div>';
   }
   /** O pedido como está no formulário (day off, pausa e férias pela lei) */
   function lerPedido(f) {
     const d = ui.lerForm(f);
     // o campo escondido guarda o que foi digitado antes da troca de tipo: o day off não leva cobertura
-    const p = { tipo: d.tipo || "", motivoDayOff: d.tipo === "Day off" ? d.motivoDayOff || "" : "", inicio: d.inicio || "", cobertura: d.tipo === "Day off" ? "" : d.cobertura || "", justificativa: d.justificativa || "" };
+    const p = { tipo: d.tipo || "", motivoDayOff: d.tipo === "Day off" ? d.motivoDayOff || "" : "", inicio: d.inicio || "", cobertura: d.tipo === "Day off" ? "" : d.cobertura || "",
+      justificativa: (d.tipo === "Day off" ? d.observacaoDayOff : d.justificativa) || "" };
     p.fim = d.tipo === "Day off" ? p.inicio : d.fim || "";
     return { p, d };
   }
@@ -607,10 +626,14 @@
       const alvo = f.querySelector("#conferencia-ferias");
       if (!lido || !d.tipo) return;
       const conf = F.conferirPedido(E().ctx, p, pessoaDoForm(d));
+      // o day off (11/12/2026) não sai fora da regra: com o dia e o motivo escolhidos, o que não fecha aparece como ponto da conferência
+      const daRegra = p.tipo === "Day off" && p.inicio && p.motivoDayOff ? conf.erros : [];
+      const falta = (x) => '<div class="falta"><span class="s">!</span><span>' + esc(x) + "</span></div>";
       alvo.innerHTML = '<div class="checagem">' + conf.ok.map((x) => '<div class="ok"><span class="s">✓</span><span>' + esc(x) + "</span></div>").join("") +
-        conf.fora.map((x) => '<div class="falta"><span class="s">!</span><span>' + esc(x) + "</span></div>").join("") + "</div>" +
+        conf.fora.map(falta).join("") + daRegra.map(falta).join("") + "</div>" +
         (conf.fora.length ? '<div class="aviso-atencao" style="margin-top:8px">O pedido pode seguir com pontos fora da política, com a justificativa. Quem decide é ' + (F.estagioInicial(p, pessoaDoForm(d)) === "AG_LIDERANCA" ? "a sua liderança direta" : "o RH") + ".</div>" : "") +
-        (conf.erros.length ? '<div class="muted" style="margin-top:8px">Falta: ' + esc(conf.erros.join(" ")) + "</div>" : "");
+        (daRegra.length ? '<div class="aviso-atencao" style="margin-top:8px">O day off só sai dentro das regras: escolha outro dia ou outro motivo.</div>'
+          : conf.erros.length ? '<div class="muted" style="margin-top:8px">Falta: ' + esc(conf.erros.join(" ")) + "</div>" : "");
     };
     f.addEventListener("change", atualizar);
     f.addEventListener("input", (ev) => { if (ev.target.tagName === "TEXTAREA") return; atualizar(); });
@@ -623,7 +646,7 @@
     ui.abrirPainel({
       titulo: "Pedir férias ou ausência", largo: true,
       sub: "Escolha o tipo, leia as regras e marque que leu: o formulário aparece em seguida. " + (pessoa.grupo && lid ? "Os seus pedidos (férias e day off) vão direto para " + esc(lid) + " validar, e o RH acompanha. No seu grupo, duas pessoas não ficam de férias ao mesmo tempo: a data fica com quem pediu primeiro."
-        : lid ? "As férias vão direto para a sua liderança direta (" + esc(lid) + "); o day off passa antes pelo RH." : "Sem liderança direta no Bitrix, o RH decide."),
+        : lid ? "As férias e o day off vão direto para a sua liderança direta (" + esc(lid) + ")." : "Sem liderança direta no Bitrix, o RH decide.") + " A semana de férias coletivas vai para o RH.",
       corpo: '<div id="form-ferias">' + c.campo({ nome: "tipo", rotulo: "O que você quer pedir?", tipo: "escolha", opcoes: F.TIPOS }) +
         '<div id="regras-ferias"></div>' + camposHtml(pessoa) + "</div>",
       rodape: '<button class="btn" data-acao="enviar-pedido-ferias" disabled>Enviar o pedido</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
@@ -643,7 +666,7 @@
     if (modoDo(d, pessoa) === "Férias-politica") { enviarPelaPolitica(el, f, d, pessoa); return; }
     const conf = F.conferirPedido(ctx, p, pessoa);
     if (conf.erros.length) { ui.erroNoPainel(conf.erros.join(" ")); return; }
-    // as férias (aqui, as de CLT e estágio) vão direto para a liderança direta, sem o e-mail; o day off passa antes pelo RH
+    // as férias (aqui, as de CLT e estágio) e o day off (11/12/2026) vão direto para a liderança direta, sem o e-mail
     const estagio = F.estagioInicial(p, pessoa);
     const dados = {
       titulo: p.tipo + " · " + eu.nome, responsavel: eu.id, autor: eu.id, lideranca: pessoa.lideranca || "", estagio,
@@ -651,8 +674,8 @@
       cobertura: p.cobertura.trim(), justificativa: p.justificativa.trim(), foraDaPolitica: conf.fora.join("\n"),
       regrasLidasEm: f.dataset.lidoEm || new Date().toISOString(),
     };
-    // o grupo que não tira férias junto (07/12/2026) não passa pelo RH: sem o e-mail do day off
-    const email = p.tipo === "Férias" || pessoa.grupo ? null : F.emailDoPedido(ctx, Object.assign({}, p, { foraDaPolitica: dados.foraDaPolitica }), pessoa, { registrado: true });
+    // o e-mail da política de 04/11 só sai para o pedido que aguarda o RH (sem liderança direta no Bitrix)
+    const email = p.tipo === "Férias" || estagio !== "NEW" ? null : F.emailDoPedido(ctx, Object.assign({}, p, { foraDaPolitica: dados.foraDaPolitica }), pessoa, { registrado: true });
     let recusa = null, prazo = "";
     ui.salvar(el, async () => {
       let novo;
@@ -681,17 +704,19 @@
       else ui.avisar(estagio === "AG_LIDERANCA" ? (pessoa.grupo ? "Pedido enviado para " + dom.pessoa(ctx, pessoa.lideranca).nome + ", que valida até " : "Pedido enviado à sua liderança direta, que valida até ") + prazo + "." : "Pedido enviado ao RH.");
     });
   };
-  /** Férias de PJ e associação: a semana coletiva e os períodos escolhidos viram um item cada (cada um é autorizado
-      e validado). Antes de gravar, as datas da equipe são lidas de novo: a data fica com quem pediu primeiro. */
+  /** Férias de PJ e associação: a semana coletiva e os períodos escolhidos viram um item cada. Antes de gravar, as datas da
+      equipe são lidas de novo: a data fica com quem pediu primeiro. Os períodos vão direto para a liderança direta (texto do
+      RH de 25/11/2026; sem ela no Bitrix, o RH decide). A semana coletiva vai só para o RH (11/12/2026: "todas as
+      solicitações dessa modalidade vão diretamente pra mim"), com a liderança da estrutura, e a de quem é do RH já nasce
+      aprovada. */
   function enviarPelaPolitica(el, f, d, pessoa) {
     const ctx = E().ctx, eu = E().eu;
     const itens = itensDaPolitica(f, pessoa);
     if (!itens.length) { ui.erroNoPainel("Escolha a semana de férias coletivas ou a data de início de um período."); return; }
     const obs = String(d.observacao || "").trim();
     const regrasLidasEm = f.dataset.lidoEm || new Date().toISOString();
-    // direto para a liderança direta (texto do RH de 25/11/2026); sem ela no Bitrix, o RH decide
-    const estagio = F.estagioInicial({ tipo: "Férias" }, pessoa);
     let criados = [], recusa = null, prazo = "";
+    const enviados = []; // {coletiva, estagio} de cada item gravado, para a mensagem final
     ui.salvar(el, async () => {
       let reservas = f._st.reservas || [];
       try { reservas = await E().repo.reservasEquipe(); } catch (e) { /* sem o servidor: confere com o que já tinha */ }
@@ -700,19 +725,25 @@
         if (conf.erros.length) { f._st.reservas = reservas; throw { descricao: conf.erros.join(" ") }; }
         it.dias = conf.dias;
       }
+      const agora = new Date().toISOString();
       for (const it of itens) {
+        const estagio = F.estagioInicial({ tipo: "Férias", coletiva: !!it.coletiva }, pessoa);
+        const lideranca = it.coletiva ? pessoa.liderancaDireta || pessoa.lideranca || "" : pessoa.lideranca || "";
         try {
-          criados.push(await ui.criar("ferias", {
-            titulo: (it.coletiva ? "Férias coletivas · " : "Férias · ") + eu.nome, responsavel: eu.id, autor: eu.id, lideranca: pessoa.lideranca || "", estagio,
+          criados.push(await ui.criar("ferias", Object.assign({
+            titulo: (it.coletiva ? "Férias coletivas · " : "Férias · ") + eu.nome, responsavel: eu.id, autor: eu.id, lideranca, estagio,
             tipo: "Férias", coletiva: !!it.coletiva, inicio: it.inicio, fim: it.fim, dias: it.dias, cobertura: "", justificativa: obs, foraDaPolitica: "", regrasLidasEm,
-          }));
+          }, estagio === "SUCCESS" ? { rhDecisao: "Aprovada", rhEm: agora, rhComentario: "Semana escolhida pelo próprio RH." } : {})));
+          enviados.push({ coletiva: !!it.coletiva, estagio });
         } catch (e) { if (semPermissao(e) && !criados.length) { recusa = e; return null; } throw e; }
       }
-      const oque = criados.map(oQue).join(" e ");
-      if (estagio === "AG_LIDERANCA") {
-        prazo = calc.fmtData(F.prazoLideranca(ctx, criados[0]));
-        await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + oque + ". Valide até " + prazo + " no app Gestão de Pessoas → Ausências Programadas.");
-      } else await GP.app.avisarRH(eu.nome + " pediu " + oque + ". O RH autoriza até " + calc.fmtData(F.prazoRH(ctx, criados[0])) + " no app Gestão de Pessoas → Ausências Programadas.");
+      const naEtapa = (etapa) => criados.filter((x, i) => enviados[i].estagio === etapa);
+      const comLid = naEtapa("AG_LIDERANCA"), comRH = naEtapa("NEW");
+      if (comLid.length) {
+        prazo = calc.fmtData(F.prazoLideranca(ctx, comLid[0]));
+        await GP.app.avisar([pessoa.lideranca], eu.nome + " pediu " + comLid.map(oQue).join(" e ") + ". Valide até " + prazo + " no app Gestão de Pessoas → Ausências Programadas.");
+      }
+      if (comRH.length) await GP.app.avisarRH(eu.nome + " pediu " + comRH.map(oQue).join(" e ") + ". O RH decide até " + calc.fmtData(F.prazoRH(ctx, comRH[0])) + " no app Gestão de Pessoas → Ausências Programadas.");
       return criados;
     }, { fechar: false, rotuloOcupado: "Enviando..." }).then((r) => {
       if (recusa) {
@@ -724,8 +755,20 @@
       if (!r) { const bloco = f.querySelector("#bloco-politica"); if (bloco && document.body.contains(bloco)) bloco.innerHTML = blocoPoliticaHtml(f, pessoa); return; }
       // sem o e-mail ao RH: tudo pelo app (texto do RH de 25/11/2026)
       ui.fecharPainel(true);
-      ui.avisar(estagio === "AG_LIDERANCA" ? (pessoa.grupo ? "Pedido enviado para " + dom.pessoa(ctx, pessoa.lideranca).nome + ", que valida até " : "Pedido enviado à sua liderança direta, que valida até ") + prazo + "." : "Pedido enviado ao RH (sem liderança direta no Bitrix).");
+      ui.avisar(textoDoEnvio(enviados, pessoa, prazo));
     });
+  }
+  /** "Pedido enviado. O período foi para a sua liderança direta, que valida até 14/12. A semana de férias coletivas foi para o RH." */
+  function textoDoEnvio(enviados, pessoa, prazo) {
+    const per = enviados.filter((x) => !x.coletiva), col = enviados.find((x) => x.coletiva);
+    const partes = [];
+    if (per.length) {
+      const quais = per.length > 1 ? "Os períodos foram" : "O período foi";
+      partes.push(per[0].estagio === "AG_LIDERANCA" ? quais + " para " + (pessoa.grupo ? dom.pessoa(E().ctx, pessoa.lideranca).nome : "a sua liderança direta") + ", que valida até " + prazo + "."
+        : quais + " para o RH (sem liderança direta no Bitrix).");
+    }
+    if (col) partes.push(col.estagio === "SUCCESS" ? "A sua semana de férias coletivas já está na agenda." : "A semana de férias coletivas foi para o RH, que aprova.");
+    return "Pedido enviado. " + partes.join(" ");
   }
   let emailPendente = null;
   ui.acoes["so-email-ferias"] = function () { if (!emailPendente) return; const e = emailPendente; emailPendente = null; ui.fecharPainel(true); abrirEmail(e); };

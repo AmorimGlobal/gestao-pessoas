@@ -184,6 +184,34 @@
     return e.certa ? e.id : String(m.coordenacao || "");
   }
 
+  /** A área de uma pessoa: o primeiro nível abaixo da empresa no caminho do departamento principal (Customer Services,
+      Gestão, Marketing, Solutions em 11/12/2026). É a mesma área dos "colegas da área" da Revisão de Progresso.
+      raiz = true quando a pessoa está lotada na própria empresa, sem área. */
+  function areaDaPessoa(ctx, uid) {
+    const u = pessoa(ctx, uid);
+    const principal = deptoPrincipal((ctx.idx && ctx.idx.depto) || {}, u.departamentos || []);
+    const cadeia = principal ? cadeiaAteRaiz(ctx.idx.depto, principal).reverse() : [];
+    const area = cadeia[1] || cadeia[0] || null;
+    return { id: area ? String(area.id) : "", nome: area ? area.nome : "", raiz: cadeia.length === 1 };
+  }
+  /** As pessoas da mesma área (pedido do RH, 11/12/2026: na Ficha do onboarding, a Supervisão e o Colega de trabalho
+      mostravam a empresa toda). null quando não dá para recortar: sem estrutura, pessoa sem departamento, lotada na
+      própria empresa ou sozinha na área; aí a tela mostra todos. A própria pessoa fica de fora. */
+  function pessoasDaArea(ctx, uid) {
+    const area = areaDaPessoa(ctx, uid);
+    if (!area.id || area.raiz) return null;
+    const id = String(uid || "");
+    const lista = (ctx.usuarios || []).filter((u) => String(u.id) !== id && (u.departamentos || []).length && areaDaPessoa(ctx, u.id).id === area.id);
+    return lista.length ? lista : null;
+  }
+  /** Só a função, sem o setor (pedido do RH, 11/12/2026: "Vendas e Customer Success · SDR" vira "SDR"). O campo
+      "Departamento e função" do Membros guarda "Setor · Função" e às vezes um terceiro pedaço ("Setor · Cargo · Sigla"):
+      sai só o primeiro. Sem "·", o texto fica como está. */
+  function soFuncao(texto) {
+    const partes = String(texto || "").split("·").map((s) => s.trim()).filter(Boolean);
+    return partes.length > 1 ? partes.slice(1).join(" · ") : partes.join("");
+  }
+
   /** Membros da equipe direta: quem tem a pessoa como liderança direta pela estrutura.
       Sem estrutura no Bitrix (ou membro sem departamento), cai para o campo "Liderança direta". */
   function equipeDe(ctx, uid) {
@@ -777,13 +805,14 @@
     return "";
   }
   function promocoesAguardando(ctx, uid) { return promocoes(ctx).filter((x) => decisorDaPromocao(ctx, uid, x)); }
-  /** Para quem a pessoa pode pedir promoção (pedido do usuário: a liderança direta e a coordenação): os membros
-      ativos de que ela é a liderança direta ou a coordenação. Membro em encerramento fica de fora. */
+  /** Para quem a pessoa pode pedir promoção: os membros ativos de que ela é a coordenação. Até 11/12/2026 a liderança
+      direta também pedia; o RH deixou só a coordenação ("vamos deixar apenas para coordenadores essa autorização"),
+      e o pedido vai direto ao RH. Membro em encerramento fica de fora. */
   function membrosParaPromover(ctx, uid) {
     const id = String(uid || "");
     if (!id) return [];
     return membrosAtivos(ctx.registros.membros || []).filter((m) => m.estagio !== "EM_ENCERRAMENTO" && m.responsavel !== id &&
-      (liderancaEfetiva(ctx, m) === id || coordenacaoEfetiva(ctx, m) === id));
+      coordenacaoEfetiva(ctx, m) === id);
   }
   /** Como a pessoa pede a promoção deste membro: "Coordenação" (a aprovação dela já conta) ou "Liderança direta" */
   function papelNaPromocao(ctx, uid, m) {
@@ -1203,6 +1232,7 @@
   return {
     MOTIVOS_COM_TRAVA, MOTIVOS_ABREVIADOS, MOTIVO_GRAVE, MSG_TRAVA, MSG_JUSTIFICATIVA, ESTAGIO_FASE, DESEMPENHO_ATIVO, TIPOS_FEEDBACK_REGISTRO, ORIGEM_APP, OBRIGACOES_DESDE, obrigacoesDesde, cobra, atrasou,
     indexar, pessoa, infoMembro, membrosAtivos, deptosChefiados, descendentes, papeis, papelNoApp, equipeDe, deptoPrincipal, liderancaPelaEstrutura, coordenacaoPelaEstrutura, liderancaNaEstrutura, coordenacaoNaEstrutura, liderancaEfetiva, coordenacaoEfetiva, liderancasDoSetor, membrosVisiveis,
+    areaDaPessoa, pessoasDaArea, soFuncao,
     feriadosDe, feriadosDoMembro, feriadosOficiais, feriadosCadastrados, feriadosDoAno, calendarioFeriados, ausenciasAprovadas, SIGLA_ABRANGENCIA,
     feedbackValido, feedbacksDo, editavel, ultimoFeedback,
     cicloDo, cicloAnterior, combinados, statusCiclo, janelaO2O, proximaJanelaO2O, DIAS_JANELA_O2O, statusOnboarding, onboardingDo, statusPlano, planoAtivoDo,

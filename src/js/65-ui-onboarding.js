@@ -197,12 +197,20 @@
     const o = ctx.idx.porId.onboarding[el.dataset.id];
     const pl = o.planejamentoId ? ctx.idx.porId.planejamento[o.planejamentoId] : null;
     const v = (campo, campoPl) => o[campo] || (pl ? pl[campoPl] : "");
-    const usuarios = (ctx.usuarios || []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((u) => ({ valor: u.id, rotulo: u.nome }));
+    // Supervisão e Colega só da área do membro (pedido do RH, 11/12/2026); sem estrutura para recortar, todos. Quem já
+    // estava escolhido continua na lista, mesmo de outra área, para a Ficha não perder o valor ao salvar.
+    const uidMembro = String((ctx.idx.membro[o.membroId] || {}).responsavel || "");
+    const daArea = uidMembro ? dom.pessoasDaArea(ctx, uidMembro) : null;
+    const nomeArea = daArea ? dom.areaDaPessoa(ctx, uidMembro).nome : "";
+    const base = daArea || (ctx.usuarios || []).filter((u) => String(u.id) !== uidMembro);
+    const opcoesPessoas = (atual) => base.concat(atual && !base.some((u) => String(u.id) === String(atual)) ? [dom.pessoa(ctx, atual)] : [])
+      .slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((u) => ({ valor: u.id, rotulo: u.nome }));
+    const ajudaArea = nomeArea ? "Pessoas da área " + nomeArea + "." : "";
     const planos = (ctx.registros.planejamento || []).filter((p) => p.estagio !== "FAIL").map((p) => ({ valor: p.id, rotulo: p.funcao || p.titulo }));
     ui.abrirPainel({
       titulo: "Ficha do membro", sub: pl ? "Preenchida a partir do planejamento \"" + esc(pl.funcao || pl.titulo) + "\". Ajuste o que for preciso." : "Comece pelos resultados esperados. Salvar não envia: o envio ao membro é um passo separado.", largo: true,
       corpo: '<div id="form-ficha">' + (planos.length && !o.fichaEm ? c.campo({ nome: "planejamentoId", rotulo: "Planejamento da função", tipo: "lista", opcoes: planos, valor: o.planejamentoId, opcional: true, ajuda: "Trocar o planejamento recarrega a Ficha com ele." }) : "") +
-        '<div class="linha-campos">' + c.campo({ nome: "supervisao", rotulo: "Supervisão (a Bússola)", tipo: "lista", opcoes: usuarios, valor: o.supervisao, opcional: true }) + c.campo({ nome: "colega", rotulo: "Colega de trabalho (o Mapa)", tipo: "lista", opcoes: usuarios, valor: o.colega, opcional: true }) + "</div>" +
+        '<div class="linha-campos">' + c.campo({ nome: "supervisao", rotulo: "Supervisão (a Bússola)", tipo: "lista", opcoes: opcoesPessoas(o.supervisao), valor: o.supervisao, opcional: true, ajuda: ajudaArea }) + c.campo({ nome: "colega", rotulo: "Colega de trabalho (o Mapa)", tipo: "lista", opcoes: opcoesPessoas(o.colega), valor: o.colega, opcional: true, ajuda: ajudaArea }) + "</div>" +
         c.campo({ nome: "fichaEscopo", rotulo: "Escopo da função", tipo: "textoLongo", valor: v("fichaEscopo", "escopo") }) +
         campoCompetencias(v("fichaPadroes", "padroes")) +
         c.campo({ nome: "fichaIndicadores", rotulo: "Indicadores", tipo: "textoLongo", valor: v("fichaIndicadores", "indicadores") }) +

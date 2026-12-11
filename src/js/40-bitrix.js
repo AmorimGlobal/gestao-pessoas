@@ -151,10 +151,11 @@
       } else fields[f.chave] = v;
     });
     if (faltam.length) {
-      // os campos da promoção (05/11/2026) são criados pelo próprio app; os das vagas e do offboarding, pelos scripts
-      const daPromocao = faltam.some(function (f) { return /UF_CRM_PR_/.test(f); });
+      // os campos da promoção (05/11/2026) e o dos dois perfis da vaga (11/12/2026) são criados pelo próprio app; os
+      // outros das vagas e os do offboarding, pelos scripts
+      const daPromocao = faltam.some(function (f) { return /UF_CRM_PR_|UF_CRM_RV_PERFIS/.test(f); });
       throw { codigo: "", descricao: "o Bitrix não tem " + faltam.join(", ") + ". " + (daPromocao
-        ? "Um administrador do Bitrix cria os campos da promoção em Configuração → \"Criar ou completar a estrutura\""
+        ? "Um administrador do Bitrix cria esses campos em Configuração → \"Criar ou completar a estrutura\""
         : "O formulário do app e o funil precisam ser acertados (amorim-api/offboarding-bitrix ou requisicao-vagas-bitrix)") };
     }
     return fields;

@@ -241,15 +241,11 @@
     if (!cargoDo(m) && r.entrega !== "anexos") return { ok: false, motivo: "sem cargo na matriz (o RH define no cadastro do membro)" };
     return { ok: true, motivo: "" };
   }
-  /** A área de uma pessoa: o primeiro nível abaixo da empresa no caminho do departamento principal */
+  /** A área de uma pessoa: o primeiro nível abaixo da empresa no caminho do departamento principal (dom.areaDaPessoa,
+      a mesma da Ficha do onboarding) */
   function areaDe(ctx, uid) {
-    const u = dom.pessoa(ctx, uid);
-    const principal = dom.deptoPrincipal(ctx.idx.depto, u.departamentos || []);
-    const cadeia = [], vistos = {};
-    let d = principal ? ctx.idx.depto[principal] : null;
-    while (d && !vistos[d.id]) { vistos[d.id] = true; cadeia.unshift(d); d = d.pai ? ctx.idx.depto[d.pai] : null; }
-    const area = cadeia[1] || cadeia[0] || null;
-    return { id: area ? String(area.id) : "", nome: area ? area.nome : "" };
+    const a = dom.areaDaPessoa(ctx, uid);
+    return { id: a.id, nome: a.nome };
   }
   /** As áreas da empresa (primeiro nível abaixo da raiz), para o RH escolher o público */
   function areas(ctx) {

@@ -6,7 +6,8 @@
    - Férias e ausências (pedido e aprovação no app desde 05/11/2026): o pedido avisa o RH e a
      liderança direta; a decisão do RH avisa a liderança (que confirma) e quem pediu; a
      confirmação da liderança avisa o RH e quem pediu; o cancelamento avisa o RH e a liderança.
-     A ausência que o RH registra direto avisa a liderança direta e a própria pessoa.
+     A ausência que o RH registra direto avisa a liderança direta e a própria pessoa. A semana de férias coletivas
+     (11/12/2026) é só do RH: o pedido avisa o RH e, sem pedir ação, a liderança; a decisão do RH avisa quem pediu e a liderança.
    - Vagas (funil 77): a solicitação avisa o RH e a coordenação do setor.
    - Promoções (funil 77, 05/11/2026): o pedido avisa quem decide agora (a coordenação ou o RH); cada
      decisão avisa quem pediu, a liderança direta e a coordenação. O membro nunca é avisado.
@@ -61,20 +62,25 @@
       }
       // pedido feito no app: cada passo avisa quem precisa saber
       const quem = nome(f.responsavel);
-      // desde 25/11/2026 as férias vão direto para a liderança direta (sem o passo do RH)
+      // desde 25/11/2026 as férias vão direto para a liderança direta (sem o passo do RH); desde 11/12/2026 o day off também,
+      // e a semana coletiva vai só para o RH
       const direto = ferias.semRH(f);
+      const coletiva = ferias.ehColetiva(f);
       if (!meu && (p.rh || souLid)) {
         const prazoLid = direto ? calc.fmtData(ferias.prazoLideranca(ctx, f)) : "";
         add({ id: "ferias-pedido-" + f.id, quando: f.criadoEm, area: "Ausências Programadas", rota,
           titulo: quem + " pediu " + oque,
           // o grupo que não tira férias junto (07/12/2026): quem valida é a pessoa da configuração, e o RH só acompanha
-          texto: direto ? (souLid ? "Valide até " + prazoLid + "." : (ferias.noGrupo(ctx, f.responsavel) ? nome(f.lideranca) : "A liderança direta") + " valida até " + prazoLid + ".")
+          texto: coletiva ? (p.rh ? "A semana coletiva é decidida pelo RH, até " + calc.fmtData(ferias.prazoRH(ctx, f)) + "." : "A semana coletiva é decidida pelo RH.")
+            : direto ? (souLid ? "Valide até " + prazoLid + "." : (ferias.noGrupo(ctx, f.responsavel) ? nome(f.lideranca) : "A liderança direta") + " valida até " + prazoLid + ".")
             : p.rh ? "O RH autoriza primeiro, até " + calc.fmtData(ferias.prazoRH(ctx, f)) + "." : "O RH autoriza primeiro; depois é a sua vez de validar.",
-          acao: (p.rh && f.estagio === "NEW") || (direto && souLid && f.estagio === "AG_LIDERANCA") });
+          acao: (p.rh && (f.estagio === "NEW" || (coletiva && f.estagio === "AG_LIDERANCA"))) || (direto && souLid && f.estagio === "AG_LIDERANCA") });
       }
       if (f.rhEm && f.rhDecisao) {
         const aprovou = f.rhDecisao === "Aprovada";
-        if (souLid && !meu && f.liderancaComentario !== ferias.CONFIRMADO_PELO_RH) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Ausências Programadas", rota, acao: f.estagio === "AG_LIDERANCA",
+        if (souLid && !meu && coletiva) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Ausências Programadas", rota,
+          titulo: (aprovou ? "O RH aprovou a semana coletiva de " : "O RH devolveu a semana coletiva de ") + quem, texto: oque + "." });
+        else if (souLid && !meu && f.liderancaComentario !== ferias.CONFIRMADO_PELO_RH) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Ausências Programadas", rota, acao: f.estagio === "AG_LIDERANCA",
           titulo: aprovou ? "O RH autorizou o pedido de " + quem + ": falta a sua validação" : "O RH devolveu o pedido de " + quem,
           texto: aprovou ? oque + (f.estagio === "AG_LIDERANCA" ? ". Valide até " + calc.fmtData(ferias.prazoLideranca(ctx, f)) + "." : ".") : oque + "." });
         if (meu) add({ id: "ferias-rh-" + f.id, quando: f.rhEm, area: "Ausências Programadas", rota,

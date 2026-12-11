@@ -224,7 +224,7 @@
       (p.membro && !faltaCampoLigar() ? '<button class="btn sec" data-acao="mov-ligar" data-chave="' + esc(p.chave) + '">Ligar card</button>' : "");
     const ate = p.situacao === "saiu" && p.saida ? p.saida : E().ctx.hoje;
     h += '<div class="card"><div class="ficha-topo">' + c.avatar({ nome: p.nome, foto: fotoDe(p) }, 64) + '<div class="info"><div class="nome-grande">' + esc(p.nome) + "</div>" +
-      '<div class="muted">' + esc(p.funcao || "") + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + c.tag(situacaoTexto(p), COR_SITUACAO[p.situacao]) +
+      '<div class="muted">' + esc(dom.soFuncao(p.funcao)) + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + c.tag(situacaoTexto(p), COR_SITUACAO[p.situacao]) +
       (p.vinculo ? c.tag(p.vinculo, "cinza") : "") + (!p.membro ? c.tag("Fora do app", "cinza") : "") + "</div></div>" +
       '<div style="display:flex;gap:8px;flex-wrap:wrap" class="nao-imprimir">' + acoes + "</div></div>" +
       c.dados([
