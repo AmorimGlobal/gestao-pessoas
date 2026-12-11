@@ -172,3 +172,19 @@ test("navegador: a promoção nasce na etapa pedida, e a decisão grava campos, 
   await assert.rejects(repo.atualizarNegocio(n.id, { campos: { UF_CRM_PR_RH_DEC: "Aprovada" }, estagio: "C77:WON" }), (e) => /campo UF_CRM_PR_RH_DEC/.test(e.descricao));
   assert.equal(bx.estado.negocios[0].stageId, "C77:LOSE");
 });
+
+test("departamento com o chefe tirado (UF_HEAD \"0\", 09/12/2026): fica sem chefe, no navegador e no servidor", async () => {
+  // department.update com UF_HEAD 0 deixa o "0" no department.get; lido como pessoa, a sincronização gravou "0" como liderança direta
+  const deps = [{ ID: "497", NAME: "EUA+", PARENT: "1", UF_HEAD: "7" }, { ID: "525", NAME: "Desenvolvimento", PARENT: "497", UF_HEAD: "0" }, { ID: "685", NAME: "Elaboração", PARENT: "525" }];
+  const bx = criarBitrixFalso({ tiposIniciais: [], departamentos: deps });
+  const GP = carregarApp(bx.chamar);
+  const lidos = await GP.bitrix.criarRepositorio().departamentos();
+  assert.deepEqual(Array.from(lidos, (d) => [d.id, d.chefe]), [["497", "7"], ["525", ""], ["685", ""]]);
+  const { departamentoDoBitrix } = require("../lib/bitrix-servidor.js");
+  assert.deepEqual(deps.map(departamentoDoBitrix).map((d) => d.chefe), ["7", "", ""]);
+  // quem está em Elaboração (e em EUA+) sobe até a chefe de EUA+
+  const dom = require("../src/js/50-dominio.js");
+  const idx = {};
+  deps.map(departamentoDoBitrix).forEach((d) => { idx[d.id] = d; });
+  assert.equal(dom.liderancaNaEstrutura(idx, "50", ["497", "685"]).id, "7");
+});

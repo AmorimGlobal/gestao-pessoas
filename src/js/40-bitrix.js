@@ -315,7 +315,9 @@
       departamentos: async function () {
         const lista = await bxTudo("department.get", {});
         return lista.map(function (d) {
-          return { id: String(d.ID), nome: d.NAME, pai: d.PARENT ? String(d.PARENT) : "", chefe: d.UF_HEAD ? String(d.UF_HEAD) : "" };
+          // sem chefe: sem UF_HEAD ou "0" (o que fica quando o chefe é tirado, 09/12/2026); "0" não é pessoa
+          const chefe = d.UF_HEAD ? String(d.UF_HEAD) : "";
+          return { id: String(d.ID), nome: d.NAME, pai: d.PARENT ? String(d.PARENT) : "", chefe: chefe === "0" ? "" : chefe };
         });
       },
       selecionarUsuarios: function (multiplo) {
