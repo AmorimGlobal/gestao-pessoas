@@ -433,3 +433,22 @@ test("salários atuais no servidor: só financeiro e RH, e só as colunas da pla
   assert.equal(ok.linhas[0].vinculo, "Associado");
   assert.deepEqual(Object.keys(ok.linhas[0]).sort(), ["campo", "entrada", "fonte", "funcao", "negocioId", "nivel", "nome", "senioridade", "situacao", "texto", "valor", "vinculo"]);
 });
+
+test("ligar pelo nome: o card com o nome completo acha o membro com o nome curto do Bitrix", () => {
+  const membros = [membro("1", "100", "Adrielle Chiesa"), membro("2", "101", "Beatriz Belo"), membro("3", "102", "Ana Carolina"), membro("4", "103", "Ana Carolina Pereira")];
+  const nome = (m) => m.titulo;
+  assert.equal(M.acharPorNome(["Adrielle Chiesa Gaio"], membros, nome).id, "1");
+  assert.equal(M.acharPorNome(["Beatriz Belo Andrade da Silva"], membros, nome).id, "2");
+  // dois membros cabem no nome do card: ninguém, para não ligar a pessoa errada
+  assert.equal(M.acharPorNome(["Ana Carolina Pereira Demarco"], membros, nome), null);
+  // contrato encerrado continua estrito
+  assert.equal(M.acharPorNome(["Adrielle Chiesa Gaio"], membros, nome, true), null);
+  // na planilha, uma linha só
+  const r = M.montar({ negocios: [card("1", "Adrielle Chiesa Gaio", "C7:3", { [C.entrada]: "2026-05-22", [C.vinculo]: "PJ", [C.salario]: "3000" })],
+    etapas: ETAPAS, membros: [membro("1", "100", "Adrielle Chiesa", { funcao: "Genealogista" })], nomeDe: nome, promocoes: [], movimentacoes: [], hoje: HOJE });
+  const linhas = M.planilhaSalarios(r);
+  assert.equal(linhas.length, 1);
+  assert.equal(linhas[0].nome, "Adrielle Chiesa");
+  assert.equal(linhas[0].vinculo, "PJ");
+  assert.equal(linhas[0].valor, 3000);
+});

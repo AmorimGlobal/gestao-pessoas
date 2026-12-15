@@ -182,8 +182,8 @@
   }
   const ordemNegocio = (a, b) => ((a.entrada || a.criadoEm || "") < (b.entrada || b.criadoEm || "") ? -1 : (a.entrada || a.criadoEm || "") > (b.entrada || b.criadoEm || "") ? 1 : Number(a.id) - Number(b.id));
 
-  /** A pessoa de um nome entre os membros (nome igual; todas as palavras; e, fora do modo estrito, primeiro e último
-      nome). Achou mais de um: ninguém, para não ligar a pessoa errada. */
+  /** A pessoa de um nome entre os membros (nome igual; todas as palavras; e, fora do modo estrito, o nome do Bitrix
+      contido no do card, e primeiro e último nome). Achou mais de um: ninguém, para não ligar a pessoa errada. */
   function acharPorNome(nomes, membros, nomeDe, estrito) {
     const lista = (membros || []).map((m) => ({ m, n: normalizar(nomeDe(m)) })).filter((x) => x.n);
     for (const nome of nomes) {
@@ -194,6 +194,9 @@
         (x) => x.n === n,
         (x) => partes.length > 1 && partes.every((p) => x.n.split(" ").indexOf(p) >= 0),
       ].concat(estrito ? [] : [
+        // o card com o nome completo e o Bitrix com o curto ("Adrielle Chiesa Gaio" e "Adrielle Chiesa", 15/12/2026):
+        // todas as palavras do nome do Bitrix estão no card
+        (x) => { const w = x.n.split(" "); return w.length > 1 && w.every((p) => partes.indexOf(p) >= 0); },
         (x) => partes.length > 1 && x.n.split(" ")[0] === partes[0] && x.n.split(" ").slice(-1)[0] === partes[partes.length - 1],
       ]);
       for (const t of tentativas) {
