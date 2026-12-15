@@ -49,6 +49,18 @@
       (links.guiaOnboarding ? '<a class="btn sec" target="_blank" rel="noopener" href="' + esc(links.guiaOnboarding) + '">' + icone("manual", 15) + " Guia do programa</a>" : "") + "</div></div>";
     h += '<div class="card"><h3>Acompanhamento<span class="extra muted">notas de cada mês contra o patamar da senioridade</span></h3>' +
       (ativos.length ? tabela(ativos, true) : c.vazio("Ninguém em onboarding na sua visão.")) + "</div>";
+    // quem passou do Dia 90 sem onboarding em andamento, para abrir daqui mesmo (15/12/2026)
+    const semOb = ui.membrosDaVisao().map((m) => ({ m, p: podeAbrir(m) ? dom.onboardingParaAbrir(ctx, m.id) : null })).filter((x) => {
+      if (!x.p) return false;
+      const ing = (x.p.item && x.p.item.ingresso) || x.m.ingresso;
+      return ing && calc.diffDias(ing, ctx.hoje) >= 0 && calc.diffDias(ing, ctx.hoje) <= DIAS_FORA_DO_PRAZO;
+    });
+    if (semOb.length) h += '<div class="card"><h3>Sem onboarding em andamento<span class="extra muted">entraram nos últimos 6 meses</span></h3><div class="lista">' +
+      semOb.map((x) => {
+        const m = dom.infoMembro(ctx, x.m);
+        const ing = (x.p.item && x.p.item.ingresso) || x.m.ingresso;
+        return '<div class="item"><div class="principal-item">' + c.pessoa(m, "na Amorim desde " + calc.fmtDataAno(ing) + (x.p.acao === "reabrir" ? " · onboarding encerrado antes do 3º mês" : " · sem onboarding no app"), 30) + '</div><div class="lado">' + botaoAbrir(x.m) + "</div></div>";
+      }).join("") + "</div></div>";
     if (concluidos.length) h += '<div class="card"><h3>Concluídos nos últimos 12 meses</h3>' + tabela(concluidos, false) + "</div>";
     return h;
   };
@@ -452,6 +464,7 @@
   /** A sincronização e o cadastro só criam o onboarding até o Dia 90. Quem passou disso sem
       onboarding, ou teve o dele encerrado antes da avaliação do 3º mês, sumia da tela: o RH, o
       administrador ou a liderança direta abre (ou reabre) pelo card do membro. */
+  const DIAS_FORA_DO_PRAZO = 183; // a lista da tela: quem entrou nos últimos 6 meses
   function podeAbrir(m) {
     const ctx = E().ctx;
     if (E().visao === "ceo" || E().visao === "membro") return false;
