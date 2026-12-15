@@ -524,6 +524,16 @@
         if (!r.ok || !j.ok) throw new Error(j.erro || "o servidor respondeu " + r.status);
         return { existe: !!j.existe, saldos: j.saldos || [] };
       },
+      /** Salários atuais (15/12/2026): a planilha do financeiro, pelo servidor (api/membro.js, o: "salarios"). O login do
+          financeiro não lê o HR | CONTRATOS; o servidor confere o papel na Configuração e devolve só as colunas da planilha. */
+      salariosAtuais: async function () {
+        const auth = BX24.getAuth ? BX24.getAuth() : null;
+        if (!auth || !auth.access_token) throw new Error("o Bitrix não entregou o token de acesso desta sessão");
+        const r = await fetch("/api/membro", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auth: auth.access_token, o: "salarios" }) });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.ok) throw new Error(j.erro || "o servidor respondeu " + r.status);
+        return j.linhas || [];
+      },
       /** Revisão de Progresso: a resposta 360° vai para o servidor (api/revisao360.js), que grava pelo webhook, sem
           ligar a quem respondeu. O navegador nunca grava na tabela das respostas. */
       enviar360: async function (dados) {

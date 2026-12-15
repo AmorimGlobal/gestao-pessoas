@@ -33,6 +33,7 @@ App local do Bitrix24 (`amorimglobal.bitrix24.com.br`) onde cada liderança exec
   - `api/membro.js` (era `api/ferias-equipe.js`; juntou em 18/11/2026 para não passar de 12 funções): o que o membro precisa e o login dele não lê no CRM, pelo campo `o` do corpo.
     - Sem `o` ou `o: "ferias-equipe"`: as datas de férias já reservadas pela equipe de quem pede, sem nomes (`lib/ferias-equipe.js`).
     - `o: "perfil"`: os feedbacks SCI e o alinhamento semanal da própria pessoa, para o Perfil (`lib/perfil-membro.js`). Só os itens em que a pessoa da sessão é a responsável; sem anulados, sem a evidência anexada e sem o vínculo com plano.
+    - `o: "salarios"`: a planilha de salários atuais do HR | CONTRATOS (`lib/salarios-servidor.js`, 15/12/2026), só para quem está nos papéis Financeiro ou RH do `gp_config` (lido com o token da sessão). Devolve só as colunas da planilha.
   - São 11 funções em `api/`, e o plano Hobby da Vercel aceita até 12. Antes de criar outra, junte numa que já exista.
   - Os e-mails a quem pede nos funis 77 e 79 saíram do app em 30/10/2026: são regras de automação de cada funil no Bitrix.
   
@@ -263,6 +264,13 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Semanas coletivas** (`#/ferias/coletivas`, 68-ui-coletivas.js): a escala do RH, pelo pedido "nesse ano como já fizemos a escala... apenas para já aparecer na agenda da equipe". `F.cicloDaEscala`, `F.escalaColetiva` (pessoas com departamento, menos quem tem todos os itens do Membros encerrados ou arquivados) e `F.planoDaEscala` (criar, aprovar, mudar). As escolhas ficam num objeto do módulo até salvar; o que foi gravado sai da marcação, também quando a gravação para no meio.
   - **Saldo:** a coletiva não desconta do saldo do RH (`cabe`, 53-saldo.js: o número do RH é o resto dos 23 dias) e sozinha não dá "Férias agendadas".
   - **Falta no portal:** "Criar ou completar a estrutura" (cria `UF_CRM_RV_PERFIS` e troca o campo no card do funil 77).
+- **15/12/2026, salários atuais para o financeiro (pedido do usuário: "o financeiro pega o salário atual de todos sem solicitar mensalmente ao RH"):**
+  - **Escolhas do usuário:** papel Financeiro com leitura pelo servidor; o card do HR | CONTRATOS continua sendo a fonte (quem não tem card não grava).
+  - **RH:** Movimentações → aba "Salários atuais" (`#/movimentacoes/salarios`, `abaSalarios` em 69-ui-movimentacoes.js). Uma linha por pessoa que não saiu, com o salário editável. "Salvar alterações" grava só o que mudou no card (`M.planoSalarioAtual`: salário e extenso, ou a bolsa no estágio) e comenta no card que é conferência, não movimentação. Não cria item na tabela Movimentações. Apagar o valor não limpa o card. Sem card, a linha leva a "Ligar card".
+  - **Financeiro:** papel novo em Configuração → Papéis (`config.papeis.financeiro`, `dom.papeis().financeiro`). Em qualquer visão, o menu ganha "Salários atuais" (`#/salarios`, liberado também nas visões membro e CEO). A tela é só leitura e lê pelo servidor (`repo.salariosAtuais` → `api/membro.js`, `o: "salarios"`), então o financeiro não precisa de permissão no funil 7 nem vê CPF, RG e endereço.
+  - **Exportar para o Excel** (`M.linhasCsvSalarios`): CSV com ";" e BOM, o salário como número com vírgula, o tipo (salário ou bolsa) e a origem ("HR | CONTRATOS", "última movimentação registrada no app" ou "não informado").
+  - **Demonstração:** `?papel=financeiro` entra como Bruno, que está no papel.
+  - **Falta no portal:** pôr as pessoas do financeiro em Configuração → Papéis no app → Financeiro, e o RH preencher os salários que faltam.
 - **07/12/2026, "Ausências Programadas" e o grupo que não tira férias junto (pedidos do RH, docs seção 18, itens 7 e 8):**
   - **Nome do módulo:** "Férias" e "Férias e ausências" viraram "Ausências Programadas" no menu, nos títulos, nos voltar e nos avisos. A tabela do CRM continua "Férias e ausências" (o título é a chave da descoberta), e o tipo continua "Férias". A CEO ganhou o módulo (`ROTAS_CEO`), para validar o grupo.
   - **Grupo:** `gp_config.feriasGrupo = { pessoas: [{id, nome}], validador: {id, nome} }` (Configuração → "Ausências Programadas: grupo que não tira férias junto"). Nada disso vai para o código: o repositório é público.

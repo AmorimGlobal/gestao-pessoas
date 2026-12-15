@@ -5,6 +5,8 @@
    - #/movimentacoes                  a lista de entradas, saídas, promoções e alterações, com os números do ano
    - #/movimentacoes/pessoas          todas as pessoas: situação, vínculo, tempo de casa e salário atual
    - #/movimentacoes/pessoa/<chave>   a linha do tempo de uma pessoa ("m<id do Membros>" ou "n<id do card>")
+   - #/movimentacoes/salarios         salários atuais (15/12/2026): o RH preenche o de todos numa planilha só e exporta
+   - #/salarios                       a mesma planilha, só leitura, para o papel Financeiro (lida pelo servidor)
    Os cards do HR | CONTRATOS são lidos quando o RH abre a tela (repo.contratos), não na abertura do app.
    Registrar (o registro completo, 03/12/2026) muda junto nível e senioridade, função, vínculo e salário (pelo valor ou
    pelo %), com documentos anexos. Grava na tabela Movimentações, atualiza o card do contrato (salário, bolsa, vínculo)
@@ -90,7 +92,7 @@
   ui.rotas.movimentacoes = function (partes) {
     if (!ehRH()) return '<div class="card">' + c.vazio("As movimentações ficam só com o RH, porque têm salário.") + "</div>";
     const st = carregar();
-    const aba = partes[0] === "pessoas" || partes[0] === "pessoa" ? "pessoas" : "lista";
+    const aba = partes[0] === "pessoas" || partes[0] === "pessoa" ? "pessoas" : partes[0] === "salarios" ? "salarios" : "lista";
     const pronto = !st.carregando && !st.erro;
     const r = montado();
     const acoes = (podeRegistrar() && pronto ? '<button class="btn" data-acao="mov-registrar"' + (partes[0] === "pessoa" && partes[1] ? ' data-pessoa="' + esc(partes[1]) + '"' : "") + ">" + icone("mais", 15) + " Registrar movimentação</button>" : "") +
@@ -102,8 +104,9 @@
     h += avisos(st, r);
     if (st.carregando) return h + '<div class="card">' + c.vazio("Lendo o funil HR | CONTRATOS…") + "</div>";
     if (partes[0] === "pessoa") return h + telaPessoa(r, partes[1]);
-    h += c.abas([{ chave: "lista", rotulo: "Movimentações", rota: "#/movimentacoes" }, { chave: "pessoas", rotulo: "Pessoas", rota: "#/movimentacoes/pessoas", qt: r.pessoas.length }], aba);
-    return h + (aba === "pessoas" ? abaPessoas(r) : abaLista(r));
+    h += c.abas([{ chave: "lista", rotulo: "Movimentações", rota: "#/movimentacoes" }, { chave: "pessoas", rotulo: "Pessoas", rota: "#/movimentacoes/pessoas", qt: r.pessoas.length },
+      { chave: "salarios", rotulo: "Salários atuais", rota: "#/movimentacoes/salarios" }], aba);
+    return h + (aba === "pessoas" ? abaPessoas(r) : aba === "salarios" ? abaSalarios(r) : abaLista(r));
   };
 
   function avisos(st, r) {
@@ -509,6 +512,114 @@
     }, { rotuloOcupado: edicao ? "Salvando..." : "Registrando...", mensagem: edicao ? "Movimentação de " + p.nome + " corrigida." : "Movimentação registrada para " + p.nome + "." })
       .then((ok) => { if (ok && avisos.length) setTimeout(() => ui.avisar("A movimentação foi " + (edicao ? "corrigida" : "registrada") + ", mas " + avisos.join("; ") + ".", "erro"), 60); });
   };
+
+  /* ================================================================ SALÁRIOS ATUAIS (15/12/2026) */
+  /* Pedido do usuário: o financeiro pega o salário atual de todos sem pedir ao RH todo mês. O RH preenche aqui (o valor
+     vai para o card do HR | CONTRATOS, que continua sendo a fonte) e o financeiro vê a mesma planilha em #/salarios. */
+  const valorCampo = (n) => (n > 0 ? M.fmtReais(n).replace(/^R\$\s*/, "") : "");
+  function origemSalario(l) {
+    if (!l.valor) return l.texto ? c.tag("Fora do formato: " + l.texto, "ambar") : c.tag("Não informado", "ambar");
+    return l.fonte === "app" ? c.tag("Da última movimentação", "azul") : '<span class="muted" style="font-size:12px">HR | CONTRATOS</span>';
+  }
+  /** A planilha. editavel: o RH digita o salário de quem tem card; sem card, o atalho para ligar ou criar */
+  function tabelaSalarios(linhas, editavel) {
+    const dig = E().salDigitado || {};
+    return '<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Pessoa</th><th>Vínculo</th><th>Função · nível</th><th>Entrada</th><th class="n">' + (editavel ? "Salário atual (R$)" : "Salário atual") + "</th><th>Origem</th></tr></thead><tbody>" +
+      linhas.map((l) => {
+        const bolsa = l.campo === "bolsa" ? ' <span class="muted" style="font-size:11.5px">bolsa</span>' : "";
+        let sal;
+        if (!editavel) sal = l.valor ? '<b class="num">' + esc(M.fmtReais(l.valor)) + "</b>" + bolsa : "—";
+        else if (!l.negocioId) sal = '<a href="#/movimentacoes/pessoa/' + esc(l.chave) + '">' + c.tag("Sem card: ligar", "ambar") + "</a>";
+        else sal = '<input class="entrada num" style="max-width:130px;text-align:right" inputmode="decimal" placeholder="0,00" aria-label="Salário atual de ' + esc(l.nome) + '" data-sal="' + esc(l.chave) + '" data-mudar="sal-digitar" value="' +
+          esc(dig[l.chave] !== undefined ? dig[l.chave] : valorCampo(l.valor)) + '">' + bolsa;
+        return "<tr><td>" + esc(l.nome) + (l.situacao !== "ativo" ? " " + c.tag(M.SITUACAO[l.situacao], COR_SITUACAO[l.situacao]) : "") + "</td><td>" + esc(l.vinculo || "—") + "</td><td>" +
+          esc([dom.soFuncao(l.funcao), l.nivel].filter(Boolean).join(" · ") || "—") + "</td><td>" + esc(l.entrada ? fmt(l.entrada) : "—") + '</td><td class="n">' + sal + "</td><td>" + origemSalario(l) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+  function numerosSalarios(linhas) {
+    const com = linhas.filter((l) => l.valor > 0).length;
+    return c.kpis([{ valor: linhas.length, rotulo: "pessoas ativas", tom: "azul" }, { valor: com, rotulo: "com salário informado", tom: "verde" },
+      { valor: linhas.length - com, rotulo: "sem salário", tom: "ambar" }, { valor: linhas.filter((l) => !l.negocioId).length, rotulo: "sem card no HR | CONTRATOS", tom: "vermelho" }]);
+  }
+  function exportarSalarios(linhas) {
+    const X = GP.telas.exportar;
+    const arquivo = "salarios-atuais_" + E().ctx.hoje + ".csv";
+    if (X.baixar(arquivo, X.csv(M.linhasCsvSalarios(linhas)))) ui.avisar(plural(linhas.length, "pessoa exportada", "pessoas exportadas") + ": " + arquivo + ". Tem salário: guarde com cuidado.");
+    else ui.avisar("O navegador bloqueou o download. Tente pelo Bitrix no navegador do computador.", "erro");
+  }
+  function abaSalarios(r) {
+    const linhas = M.planilhaSalarios(r);
+    return '<div class="aviso-info" style="margin:4px 0 14px">Preencha o salário atual de cada pessoa e clique em <b>Salvar alterações</b>: o valor vai para o card do HR | CONTRATOS (no estágio, a bolsa auxílio). ' +
+      "O papel Financeiro da Configuração vê esta planilha em \"Salários atuais\", só para ler e exportar. Reajuste e promoção continuam em \"Registrar movimentação\", que guarda o histórico.</div>" +
+      numerosSalarios(linhas) +
+      '<div class="card" style="margin-top:16px"><h3>Salários atuais<span class="extra"><button class="btn peq" data-acao="sal-salvar">Salvar alterações</button> <button class="btn peq sec" data-acao="sal-exportar">' + icone("baixar", 13) + " Exportar para o Excel</button></span></h3>" +
+      (linhas.length ? tabelaSalarios(linhas, true) : c.vazio("Ninguém ativo.")) + "</div>";
+  }
+  ui.acoes["sal-digitar"] = function (el) { E().salDigitado = Object.assign({}, E().salDigitado, { [el.dataset.sal]: el.value }); };
+  ui.acoes["sal-exportar"] = function () {
+    const linhas = E().visao === "rh" ? M.planilhaSalarios(montado()) : ((E().salarios && E().salarios.linhas) || []);
+    if (!linhas.length) { ui.avisar("Nada para exportar."); return; }
+    exportarSalarios(linhas);
+  };
+  ui.acoes["sal-salvar"] = function (el) {
+    const st = E(), ctx = st.ctx;
+    const linhas = M.planilhaSalarios(montado());
+    const porChave = {};
+    linhas.forEach((l) => { porChave[l.chave] = l; });
+    // o que está na tela agora (o change só dispara ao sair do campo)
+    document.querySelectorAll("[data-sal]").forEach((i) => { st.salDigitado = Object.assign({}, st.salDigitado, { [i.dataset.sal]: i.value }); });
+    const dig = st.salDigitado || {};
+    const erros = [], planos = [];
+    const autor = { id: st.eu.id, nome: st.eu.nome + (st.verComo && st.euReal ? " (registrado por " + st.euReal.nome + ")" : "") };
+    Object.keys(dig).forEach((k) => {
+      const l = porChave[k], txt = String(dig[k] || "").trim();
+      if (!l || txt === valorCampo(l.valor)) return;
+      if (!txt) return; // apagar não limpa o card: o salário de quem tem contrato não fica vazio
+      const v = M.valorDinheiro(txt);
+      if (!(v > 0)) { erros.push(l.nome + ": \"" + txt + "\" não é um valor"); return; }
+      const p = M.planoSalarioAtual(l, txt, autor, ctx.hoje);
+      if (p) planos.push(Object.assign(p, { nome: l.nome, chave: k }));
+    });
+    if (erros.length) { ui.avisar("Nada foi salvo. Corrija: " + erros.join("; ") + ".", "erro"); return; }
+    if (!planos.length) { ui.avisar("Nenhum salário mudou."); return; }
+    const falhas = [];
+    ui.salvar(el, async () => {
+      const negocios = (st.mov && st.mov.dados && st.mov.dados.negocios) || [];
+      for (const p of planos) {
+        try {
+          await st.repo.atualizarNegocio(p.id, { campos: p.campos });
+          const n = negocios.find((x) => String(x.ID) === String(p.id));
+          if (n) Object.assign(n, p.campos);
+          delete st.salDigitado[p.chave];
+          try { await st.repo.comentarNegocio(p.id, p.comentario); } catch (e) { console.warn("Comentário no card do contrato:", e); }
+        } catch (e) { falhas.push(p.nome + " (" + st.repo.mensagemErro(e) + ")"); }
+      }
+      if (falhas.length === planos.length) throw new Error("nenhum card foi atualizado: " + falhas.join("; "));
+    }, { rotuloOcupado: "Salvando...", fechar: false, mensagem: plural(planos.length, "salário enviado", "salários enviados") + " ao HR | CONTRATOS." })
+      .then((ok) => { if (ok && falhas.length) setTimeout(() => ui.avisar("Não foram salvos: " + falhas.join("; ") + ". O resto foi.", "erro"), 60); });
+  };
+
+  /** #/salarios: a planilha do financeiro, só leitura, pelo servidor (o login do financeiro não lê o HR | CONTRATOS) */
+  ui.rotas.salarios = function () {
+    const st = E();
+    if (!dom.papeis(st.ctx, st.eu.id).financeiro && !ehRH()) return '<div class="card">' + c.vazio("A planilha de salários é só do financeiro e do RH.") + "</div>";
+    if (!st.salarios) {
+      const p = st.salarios = { carregando: true, erro: "", linhas: [] };
+      (st.repo.salariosAtuais ? st.repo.salariosAtuais() : Promise.reject(new Error("este ambiente não lê a planilha de salários")))
+        .then((l) => { p.linhas = l || []; p.carregando = false; p.lidoEm = new Date(); if (st.salarios === p) ui.render(); },
+          (e) => { p.carregando = false; p.erro = (st.repo.mensagemErro ? st.repo.mensagemErro(e) : "") || (e && e.message) || String(e); if (st.salarios === p) ui.render(); });
+    }
+    const s = st.salarios;
+    const acoes = (!s.carregando && !s.erro && s.linhas.length ? '<button class="btn" data-acao="sal-exportar">' + icone("baixar", 15) + " Exportar para o Excel</button>" : "") +
+      '<button class="btn link" data-acao="sal-recarregar">Ler de novo</button>';
+    let h = c.cabecalho("movimentacoes", "Salários atuais", "<span>o salário de hoje de cada pessoa ativa, como o RH mantém no HR | CONTRATOS</span>", acoes);
+    if (s.carregando) return h + '<div class="card">' + c.vazio("Lendo os salários…") + "</div>";
+    if (s.erro) return h + '<div class="aviso-erro">Não deu para ler os salários: ' + esc(s.erro) + "</div>";
+    return h + numerosSalarios(s.linhas) + '<div class="card" style="margin-top:16px"><h3>Salários atuais<span class="extra muted">lido às ' +
+      esc(String(s.lidoEm ? s.lidoEm.toTimeString().slice(0, 5) : "")) + "</span></h3>" + (s.linhas.length ? tabelaSalarios(s.linhas, false) : c.vazio("Ninguém ativo.")) +
+      '<p class="muted" style="font-size:12px;margin:12px 0 0">"Não informado": o RH ainda não preencheu o salário dessa pessoa. Quem tem dúvida sobre um valor fala com o RH.</p></div>';
+  };
+  ui.acoes["sal-recarregar"] = function () { E().salarios = null; ui.render(); };
 
   GP.telas = GP.telas || {};
   GP.telas.movimentacoes = { montado, textoDoEvento };

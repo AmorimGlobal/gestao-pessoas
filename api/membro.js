@@ -5,6 +5,8 @@
 //  - "papel": o acesso no app que o RH definiu no cadastro da pessoa (Membro ou Liderança), que o membro não lê no CRM (30/11/2026).
 //  - "saldo": o saldo de pausa remunerada da própria pessoa: o que o RH informou e os anos de contrato, menos as
 //    férias aprovadas (lib/perfil-membro.js e src/js/53-saldo.js, mensagem do RH de 01/12/2026).
+//  - "salarios": a planilha de salários atuais do funil HR | CONTRATOS, só para os papéis Financeiro e RH da Configuração
+//    (lib/salarios-servidor.js, 15/12/2026). O login do financeiro não lê o funil, que tem os dados pessoais.
 // Era api/ferias-equipe.js; virou uma função só para o app continuar abaixo do limite de 12 funções do plano Hobby.
 //
 // O app chama com POST { auth: <token da sessão do Bitrix (BX24.getAuth)>, o }. O token só diz quem pede.
@@ -14,6 +16,7 @@
 const { criarChamadaWebhook, lerCorpo, usuarioDoToken, configDoApp } = require("../lib/bitrix-servidor.js");
 const { reservasParaPessoa } = require("../lib/ferias-equipe.js");
 const { perfilDoMembro, papelNoAppDoMembro, saldoDoMembro } = require("../lib/perfil-membro.js");
+const { salariosAtuais } = require("../lib/salarios-servidor.js");
 
 function responder(res, status, corpo) {
   res.statusCode = status;
@@ -49,6 +52,14 @@ module.exports = async function handler(req, res, injetado) {
     if (corpo.o === "saldo") {
       const r = await saldoDoMembro({ chamar, uid, hoje: inj.hoje });
       return responder(res, r.status, r.ok ? { ok: true, existe: r.existe, saldos: r.saldos } : { ok: false, erro: r.erro });
+    }
+    if (corpo.o === "salarios") {
+      // quem pode ver vem da configuração do app (gp_config), que só um administrador grava; sem ela, ninguém vê
+      let cfg = null;
+      try { cfg = await (inj.configDoApp || configDoApp)(env.BITRIX_WEBHOOK_URL, token); } catch (e) { console.warn("[membro] configuração do app:", String((e && e.message) || e).slice(0, 200)); }
+      if (!cfg) return responder(res, 503, { ok: false, erro: "não foi possível ler a configuração do app para conferir o seu papel: tente de novo" });
+      const r = await salariosAtuais({ chamar, uid, config: cfg, hoje: inj.hoje });
+      return responder(res, r.status, r.ok ? { ok: true, linhas: r.linhas } : { ok: false, erro: r.erro });
     }
     // o grupo que não tira férias junto (07/12/2026) está na configuração do app, que se lê com o token da sessão;
     // sem ela, valem as equipes (mesma liderança direta)

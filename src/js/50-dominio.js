@@ -113,11 +113,13 @@
     const rh = naLista(cfg.rh, id);
     const ceo = naLista(cfg.ceo, id);
     const coordenacao = naLista(cfg.coordenacao, id);
+    // financeiro (15/12/2026): a planilha de salários atuais, só leitura, em qualquer visão
+    const financeiro = naLista(cfg.financeiro, id);
     const temEquipe = equipeDe(ctx, id).length > 0;
     // o RH pode marcar a pessoa como membro ou como liderança; sem marcação, vale a estrutura do Bitrix
     const papelApp = papelNoApp(ctx, id);
     return {
-      id, rh, ceo, coordenacao, papelApp,
+      id, rh, ceo, coordenacao, financeiro, papelApp,
       lideranca: !ceo && (papelApp === "Liderança" || (papelApp !== "Membro" && (chefia.length > 0 || temEquipe))),
       admin: !!(ctx.eu && ctx.eu.id === id && ctx.eu.admin),
       chefia,

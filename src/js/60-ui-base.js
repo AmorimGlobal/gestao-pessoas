@@ -56,6 +56,8 @@
   // a CEO vê o Início, o painel geral e as Políticas internas (27/11/2026)
   // e, desde 07/12/2026, Ausências Programadas: ela valida os pedidos do grupo que não tira férias junto
   const ROTAS_CEO = ["inicio", "painel", "ferias"];
+  // salários atuais (15/12/2026): quem está no papel Financeiro da Configuração vê a planilha em qualquer visão
+  const ehFinanceiro = () => !!(estado.ctx && estado.eu && dom.papeis(estado.ctx, estado.eu.id).financeiro);
   const URL_POLITICAS = "https://amorimglobal.bitrix24.com.br/knowledge/politicasinternas/";
   function visoesDisponiveis(p) {
     const v = [];
@@ -365,7 +367,8 @@
       F.paraLideranca(estado.ctx, estado.eu.id).filter((p) => String(p.responsavel) !== String(estado.eu.id)).length : 0;
     const itemFerias = item("ferias", "ferias", "Ausências Programadas", naFila, "Pedidos aguardando você");
     // a CEO valida os pedidos do grupo que não tira férias junto (07/12/2026): Ausências Programadas entra no menu dela
-    if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral") + itemFerias + itemPoliticas;
+    const itemSalarios = ehFinanceiro() && estado.visao !== "rh" ? item("salarios", "movimentacoes", "Salários atuais") : "";
+    if (estado.visao === "ceo") return item("inicio", "inicio", "Início") + item("painel", "painel", "Painel geral") + itemFerias + itemSalarios + itemPoliticas;
     // Revisão de Progresso (05/11/2026): o número é o que espera esta pessoa (o RH calibra; a liderança envia e faz a devolutiva)
     const RV = GP.revisao, cicloRev = RV ? RV.cicloAberto(estado.ctx) : null;
     let naRevisao = 0;
@@ -376,7 +379,7 @@
       if (estado.visao === "rh") naRevisao += (estado.ctx.registros.revAvaliacoes || []).filter((a) => String(a.cicloId) === String(cicloRev.id) && a.estagio === "ENVIADA").length;
     }
     const itemRevisao = item("revisao", "desempenho", "Revisão de Progresso", naRevisao, "Avaliações aguardando você");
-    if (estado.visao === "membro") return itemFerias + (revisaoParaMim() ? itemRevisao : "") + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
+    if (estado.visao === "membro") return itemFerias + (revisaoParaMim() ? itemRevisao : "") + itemSalarios + itemPoliticas + item("perfil", "perfil", "Perfil") + (estado.eu.admin ? item("config", "config", "Configuração") : "");
     const atrasadas = dom.pendenciasDe(estado.ctx, minhaEquipe(), { uid: estado.eu.id }).filter((p) => p.atrasado).length;
     const links = (estado.config && estado.config.links) || {};
     // Alerta vermelho nos módulos em que o RH recebe demandas novas (reunião de 29/10/2026)
@@ -387,7 +390,7 @@
       item("rotinas", "rotinas", "Feedbacks") + (dom.DESEMPENHO_ATIVO ? item("desempenho", "desempenho", "Desempenho") : "") + itemRevisao + item("offboarding", "offboarding", "Offboarding", dem.offboarding, novas) +
       itemFerias +
       // Movimentações (03/12/2026): a gestão unificada das pessoas, com salário, só na visão RH
-      (estado.visao === "rh" ? item("movimentacoes", "movimentacoes", "Movimentações") : "") +
+      (estado.visao === "rh" ? item("movimentacoes", "movimentacoes", "Movimentações") : itemSalarios) +
       '<div class="grupo">Para consultar</div>' + itemPoliticas +
       (links.manual ? '<a href="' + esc(links.manual) + '" target="_blank" rel="noopener">' + icone("manual", 17) + "<span>Manual da liderança</span></a>" : "") +
       item("perfil", "perfil", "Perfil");
@@ -519,7 +522,7 @@
     const papel = new URLSearchParams(location.search).get("papel") || "lideranca";
     return '<div class="faixa-demo nao-imprimir"><b>Demonstração</b> com os 6 casos do protótipo, hoje = ' + calc.fmtDataAno(estado.ctx.hoje) +
       '. Nada é gravado. <label>Entrar como <select data-mudar="demo-papel">' +
-      [["lideranca", "Carla (liderança)"], ["coordenacao", "Livia (coordenação)"], ["rh", "Helena (RH)"], ["ceo", "Beatriz (CEO)"], ["membro", "Ana (membro)"]].map((p) =>
+      [["lideranca", "Carla (liderança)"], ["coordenacao", "Livia (coordenação)"], ["rh", "Helena (RH)"], ["ceo", "Beatriz (CEO)"], ["membro", "Ana (membro)"], ["financeiro", "Bruno (financeiro)"]].map((p) =>
         '<option value="' + p[0] + '"' + (p[0] === papel ? " selected" : "") + ">" + p[1] + "</option>").join("") + "</select></label></div>";
   }
   function avisoEstrutura() {
@@ -562,8 +565,9 @@
       return;
     }
     estado.rota = lerRota();
-    if (estado.visao === "ceo" && ROTAS_CEO.indexOf(estado.rota.nome) < 0) estado.rota = { nome: "painel", partes: [] };
-    if (estado.visao === "membro" && ROTAS_MEMBRO.indexOf(estado.rota.nome) < 0 && !(estado.rota.nome === "revisao" && revisaoParaMim())) estado.rota = { nome: "ferias", partes: [] };
+    const salariosLiberado = estado.rota.nome === "salarios" && ehFinanceiro();
+    if (estado.visao === "ceo" && ROTAS_CEO.indexOf(estado.rota.nome) < 0 && !salariosLiberado) estado.rota = { nome: "painel", partes: [] };
+    if (estado.visao === "membro" && ROTAS_MEMBRO.indexOf(estado.rota.nome) < 0 && !salariosLiberado && !(estado.rota.nome === "revisao" && revisaoParaMim())) estado.rota = { nome: "ferias", partes: [] };
     const fn = rotas[estado.rota.nome] || rotas.inicio;
     let html;
     try { html = fn(estado.rota.partes); } catch (e) {

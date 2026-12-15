@@ -19,7 +19,7 @@
     ["guiaOffboarding", "Guia de offboarding (versão 2)", "Card fechado no topo da aba Offboarding."],
     ["modelosSCI", "Modelos de feedback SCI", "Página com os 4 modelos revisados pelo RH."],
   ];
-  const PAPEIS = [["coordenacao", "Coordenação e acima", "Enviam solicitações formais direto ao RH e aprovam as da equipe (1.2)."], ["rh", "RH", "Veem todas as equipes, a fila do RH e recebem os avisos."], ["ceo", "CEO", "Painel geral, só números (sem o conteúdo dos registros)."], ["excecoes", "Fora do app", "Não ganham item no processo Membros nem entram nas equipes. A CEO já fica de fora sozinha."]];
+  const PAPEIS = [["coordenacao", "Coordenação e acima", "Enviam solicitações formais direto ao RH e aprovam as da equipe (1.2)."], ["rh", "RH", "Veem todas as equipes, a fila do RH e recebem os avisos."], ["ceo", "CEO", "Painel geral, só números (sem o conteúdo dos registros)."], ["financeiro", "Financeiro", "Veem a planilha de salários atuais (só leitura) e exportam para o Excel. Não veem o resto das Movimentações nem os dados pessoais dos cards."], ["excecoes", "Fora do app", "Não ganham item no processo Membros nem entram nas equipes. A CEO já fica de fora sozinha."]];
 
   /** "Nome: descrição" por linha (o RH cola o glossário dele) */
   function lerCompetencias(txt) {

@@ -618,7 +618,51 @@
     });
   }
 
+  /* ================================================================ salários atuais (15/12/2026) */
+  /* Pedido do usuário: o financeiro pega o salário atual de todos sem pedir ao RH todo mês. O RH preenche numa planilha
+     só, e o card do HR | CONTRATOS continua sendo a fonte (quem não tem card não grava: o RH cria ou liga o card). */
+  /** Uma linha por pessoa que não saiu (ativa, em contratação ou em encerramento), por nome */
+  function planilhaSalarios(r) {
+    return (r.pessoas || []).filter((p) => p.situacao !== "saiu").map((p) => {
+      const s = p.salario || {};
+      const card = p.atual && p.atual.situacao !== "saiu" ? p.atual : null;
+      return {
+        chave: p.chave, nome: p.nome, membroId: p.membroId || "", situacao: p.situacao, vinculo: p.vinculo || "",
+        funcao: p.funcao || "", nivel: p.nivel || "", senioridade: p.senioridade || "", entrada: p.entrada || "",
+        valor: s.valor > 0 ? s.valor : null, texto: s.texto || "", campo: s.campo || (ehEstagio(p.vinculo) ? "bolsa" : "salario"), fonte: s.fonte || "",
+        negocioId: card ? card.id : "", foraDoApp: !p.membro,
+      };
+    });
+  }
+  /** As colunas do Excel do financeiro. O salário vai como número com vírgula ("3500,00"), que o Excel em português soma. */
+  function linhasCsvSalarios(linhas) {
+    const num = (n) => (n > 0 ? n.toFixed(2).replace(".", ",") : "");
+    return linhas.map((l) => ({
+      "Nome": l.nome, "Situação": SITUACAO[l.situacao] || l.situacao, "Vínculo": l.vinculo, "Função": l.funcao, "Nível": l.nivel, "Senioridade": l.senioridade,
+      "Entrada": fmt(l.entrada), "Salário atual (R$)": num(l.valor), "Tipo": l.valor > 0 ? (l.campo === "bolsa" ? "Bolsa auxílio" : "Salário") : "",
+      "Origem": !l.valor ? (l.texto ? "valor do card fora do formato: " + l.texto : "não informado") : l.fonte === "app" ? "última movimentação registrada no app" : "HR | CONTRATOS",
+      "Card": l.negocioId || "",
+    }));
+  }
+  /** O que gravar no card quando o RH informa o salário atual na planilha: { id, campos, comentario }, ou null quando não
+      muda nada ou não há card. Estágio grava a bolsa (número e extenso no mesmo campo), como os cards do funil. */
+  function planoSalarioAtual(linha, novo, autor, hoje) {
+    const v = valorDinheiro(novo);
+    if (!linha || !linha.negocioId || !(v > 0)) return null;
+    if (linha.valor !== null && Math.abs(linha.valor - v) < 0.005 && linha.fonte === "card") return null;
+    const campos = {};
+    if (linha.campo === "bolsa") campos[CAMPOS.bolsa] = fmtReais(v, false) + " (" + maiuscula(porExtenso(v)) + ")";
+    else { campos[CAMPOS.salario] = fmtReais(v, false); campos[CAMPOS.salarioExtenso] = porExtenso(v); }
+    const antes = linha.valor > 0 ? fmtReais(linha.valor) : linha.texto || "não informado";
+    const comentario = ["[B]Salário atual informado pelo RH no app Gestão de Pessoas[/B]",
+      (linha.campo === "bolsa" ? "Bolsa auxílio" : "Salário") + ": " + antes + " → " + fmtReais(v) + ".",
+      "Conferência da planilha de salários atuais, não é uma movimentação. Reajustes e promoções: \"Registrar movimentação\".",
+      "Por " + ((autor && autor.nome) || "RH") + " em " + fmt(hoje) + "."].join("\n");
+    return { id: linha.negocioId, campos, comentario, valor: v };
+  }
+
   return {
+    planilhaSalarios, linhasCsvSalarios, planoSalarioAtual,
     CAMPOS, LISTAS, SELECT, VINCULOS, TIPOS, SITUACAO, MUDANCAS, ROTULO_MUDANCA, PADRAO_DO_TIPO, CAMPOS_REGISTRO, OUTRO_NIVEL,
     valorDinheiro, fmtReais, porExtenso, ehEstagio, contratoDoMembro, tipoDaEtapa, acharPorNome,
     lerPct, fmtPct, reajuste, aplicarPct, textoReajuste,

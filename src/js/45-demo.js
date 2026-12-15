@@ -17,7 +17,7 @@
 
   const HOJE_PADRAO = "2026-10-08";
   // membro: quem não lidera ninguém entra só em Férias e ausências e no Perfil (04/11/2026)
-  const PAPEL_USUARIO = { lideranca: "3", coordenacao: "2", rh: "6", ceo: "1", membro: "100" };
+  const PAPEL_USUARIO = { lideranca: "3", coordenacao: "2", rh: "6", ceo: "1", membro: "100", financeiro: "101" };
 
   function dadosDemo() {
     const U = (id, nome, deptos, aniversario, cargo, registro) => ({
@@ -64,6 +64,8 @@
         coordenacao: [{ id: "2", nome: "Livia Prado" }],
         rh: [{ id: "6", nome: "Helena Costa" }],
         ceo: [{ id: "1", nome: "Beatriz Amorim" }],
+        // a planilha de salários atuais (15/12/2026): ?papel=financeiro
+        financeiro: [{ id: "101", nome: "Bruno Teixeira" }],
       },
       niveis: ["Assistente", "Analista I", "Analista II", "Analista III", "Especialista", "Coordenação"],
       feriadosLocais: {
@@ -683,6 +685,17 @@
             impacto: f.impacto, combinados: f.combinados || "", adendos: f.adendos || "", autor: String(f.autor || f.criadoPor || ""), retroativo: !!f.retroativo, estagio: f.estagio })),
           semanal: (d.registros.semanal || []).filter(meu).sort(desc("semana")).map((s) => ({ id: s.id, semana: s.semana, papel: s.papel || "", respostas: s.respostas || "", respondidas: Number(s.respondidas) || 0 })),
         };
+      },
+      /** Salários atuais: o mesmo que api/membro.js devolve com o: "salarios" (financeiro e RH) */
+      salariosAtuais: async function () {
+        await atraso();
+        const M = (typeof window !== "undefined" && window.GP && window.GP.movimentacoes) || require("./59-movimentacoes.js");
+        const papeis = (d.config && d.config.papeis) || {};
+        const em = (k) => (papeis[k] || []).some((p) => String(p.id) === String(euId));
+        if (!em("financeiro") && !em("rh")) throw new Error("a planilha de salários é só do financeiro e do RH (Configuração → Papéis no app)");
+        const nome = (m) => { const u = d.usuarios.find((x) => String(x.id) === String(m.responsavel)); return (u && u.nome) || m.titulo || ""; };
+        const r = M.montar({ negocios: copia(d.contratos.negocios), etapas: d.contratos.etapas, membros: d.registros.membros, hoje, nomeDe: nome, promocoes: [], movimentacoes: d.registros.movimentacoes || [] });
+        return M.planilhaSalarios(r);
       },
       /** Férias: as datas reservadas pela equipe, sem nomes (o mesmo que api/membro.js devolve) */
       reservasEquipe: async function () {

@@ -369,3 +369,67 @@ test("navegador: lê o HR | CONTRATOS sem os dados pessoais e com as listas pelo
   assert.deepEqual(Array.from(d.opcoesVinculo), ["Estágio Profissional", "PJ"]);
   assert.equal(d.etapas.find((e) => e.id === "C7:LOSE").semantica, "F");
 });
+
+test("salários atuais: a planilha, o que vai para o card e o Excel do financeiro", () => {
+  const r = cenario();
+  const linhas = M.planilhaSalarios(r);
+  const por = (nome) => linhas.find((l) => l.nome === nome);
+  // quem saiu fica de fora; quem está em contratação entra
+  assert.ok(!por("Paulo Viana") && !por("Bianca Reis"));
+  assert.ok(por("Gustavo Pereira"));
+  assert.equal(por("Ana Souza").valor, 4200);
+  assert.equal(por("Ana Souza").negocioId, "1");
+  assert.equal(por("Kátia Moraes").campo, "bolsa");
+  assert.equal(por("Kátia Moraes").valor, 1300);
+  assert.equal(por("Nina Barbosa").negocioId, ""); // sem card: não grava
+  assert.equal(M.planoSalarioAtual(por("Nina Barbosa"), "5000", { nome: "Helena" }, HOJE), null);
+  // o mesmo valor não regrava
+  assert.equal(M.planoSalarioAtual(por("Ana Souza"), "4.200,00", { nome: "Helena" }, HOJE), null);
+  const pl = M.planoSalarioAtual(por("Ana Souza"), "4.350,50", { nome: "Helena Costa" }, HOJE);
+  assert.deepEqual(pl.campos, { [C.salario]: "R$4.350,50", [C.salarioExtenso]: M.porExtenso(4350.5) });
+  assert.match(pl.comentario, /Salário: R\$ 4\.200,00 → R\$ 4\.350,50\./);
+  assert.match(pl.comentario, /não é uma movimentação/);
+  // estágio grava a bolsa, com o extenso no mesmo campo
+  const kat = M.planoSalarioAtual(por("Kátia Moraes"), "1500", { nome: "Helena" }, HOJE);
+  assert.deepEqual(Object.keys(kat.campos), [C.bolsa]);
+  assert.match(kat.campos[C.bolsa], /^R\$1\.500,00 \(Mil e quinhentos reais\)$/);
+  // o Excel: número com vírgula e a origem
+  const csv = M.linhasCsvSalarios(linhas);
+  const ana = csv.find((l) => l.Nome === "Ana Souza");
+  assert.equal(ana["Salário atual (R$)"], "4200,00");
+  assert.equal(ana.Tipo, "Salário");
+  assert.equal(ana.Origem, "HR | CONTRATOS");
+  assert.equal(csv.find((l) => l.Nome === "Nina Barbosa").Origem, "não informado");
+  assert.ok(!Object.keys(ana).some((k) => /cpf|rg|endere/i.test(k)));
+});
+
+test("salários atuais no servidor: só financeiro e RH, e só as colunas da planilha", async () => {
+  const { provisionar } = require("../src/js/30-provision.js");
+  const { criarBitrixFalso } = require("./fake-bitrix.js");
+  const { abrirPortal } = require("../lib/bitrix-servidor.js");
+  const { salariosAtuais } = require("../lib/salarios-servidor.js");
+  const bx = criarBitrixFalso({ autorPadrao: 77, usuarios: [{ ID: "100", NAME: "Ana", LAST_NAME: "Souza", UF_DEPARTMENT: [1] }, { ID: "9", NAME: "Fábio", LAST_NAME: "Financeiro", UF_DEPARTMENT: [1] }],
+    departamentos: [{ ID: "1", NAME: "Amorim", PARENT: "", UF_HEAD: "" }] });
+  await provisionar({ chamar: bx.chamar });
+  const portal = await abrirPortal(bx.chamar, ["membros"]);
+  await portal.criar("membros", { titulo: "Ana Souza", responsavel: "100", estagio: "ATIVO", funcao: "Imigração · Analista" });
+  const deals = [card("1", "Ana Souza", "C7:3", { [C.entrada]: "2024-03-11", [C.vinculo]: "45", [C.salario]: "R$4.200,00", UF_CRM_CPF: "000.000.000-00" })];
+  const chamar = async (metodo, params) => {
+    if (metodo === "crm.dealcategory.stage.list") return { dados: ETAPAS.map((e) => ({ STATUS_ID: e.id, NAME: e.nome, SEMANTICS: e.semantica })), proximo: null };
+    if (metodo === "crm.deal.list") { assert.ok(params.select.indexOf("UF_CRM_CPF") < 0); return { dados: deals, proximo: null }; }
+    if (metodo === "crm.deal.fields") return { dados: { [C.vinculo]: { items: [{ ID: "45", VALUE: "Associado" }] } }, proximo: null };
+    return bx.chamar(metodo, params);
+  };
+  const config = { papeis: { financeiro: [{ id: "9" }], rh: [{ id: "6" }] }, contratos: { categoria: 7 } };
+  const negado = await salariosAtuais({ chamar, uid: "100", config, hoje: HOJE });
+  assert.equal(negado.status, 403);
+  const semFunil = await salariosAtuais({ chamar, uid: "9", config: { papeis: config.papeis }, hoje: HOJE });
+  assert.equal(semFunil.status, 409);
+  const ok = await salariosAtuais({ chamar, uid: "9", config, hoje: HOJE });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.linhas.length, 1);
+  assert.equal(ok.linhas[0].nome, "Ana Souza");
+  assert.equal(ok.linhas[0].valor, 4200);
+  assert.equal(ok.linhas[0].vinculo, "Associado");
+  assert.deepEqual(Object.keys(ok.linhas[0]).sort(), ["campo", "entrada", "fonte", "funcao", "negocioId", "nivel", "nome", "senioridade", "situacao", "texto", "valor", "vinculo"]);
+});
