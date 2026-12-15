@@ -109,6 +109,8 @@
       (dom.temMensal(ctx) && ["SUCCESS", "FAIL"].indexOf(m.estagio) < 0 ? '<button class="btn sec" data-acao="novo-mensal" data-membro="' + esc(m.id) + '">' + icone("mais", 15) + " 1:1 do mês</button>" : "") +
       (cic && !cic.data1a1 && m.estagio === "ATIVO" ? '<button class="btn sec" data-acao="agendar-1a1" data-id="' + esc(cic.id) + '">' + icone("calendario", 15) + " Agendar O2O</button>" : "") +
       '<a class="btn sec" href="#/membro/' + esc(m.id) + '/dossie">Dossiê em PDF</a>' +
+      // onboarding fora do prazo (15/12/2026): o RH, o administrador ou a liderança direta abre ou reabre
+      (GP.telas.onboarding && GP.telas.onboarding.botaoAbrir ? GP.telas.onboarding.botaoAbrir(m0) : "") +
       (rhOuAdmin ? '<button class="btn sec" data-acao="editar-membro" data-id="' + esc(m.id) + '">Editar cadastro</button>' : "") +
       // o saldo de pausa remunerada, ajustado pelo RH direto da ficha (07/12/2026)
       (GP.telas && GP.telas.saldo ? GP.telas.saldo.botaoAjustar(m) : "") +

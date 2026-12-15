@@ -448,5 +448,44 @@
   };
 
   GP.telas = GP.telas || {};
-  GP.telas.onboarding = { resumoHtml, ESTAGIO_POR_FASE, textoFicha, COR_LEITURA };
+  /* ================================================================ ABRIR FORA DO PRAZO (15/12/2026) */
+  /** A sincronização e o cadastro só criam o onboarding até o Dia 90. Quem passou disso sem
+      onboarding, ou teve o dele encerrado antes da avaliação do 3º mês, sumia da tela: o RH, o
+      administrador ou a liderança direta abre (ou reabre) pelo card do membro. */
+  function podeAbrir(m) {
+    const ctx = E().ctx;
+    if (E().visao === "ceo" || E().visao === "membro") return false;
+    return E().visao === "rh" || !!E().eu.admin || dom.liderancaEfetiva(ctx, m) === String(E().eu.id);
+  }
+  function botaoAbrir(m) {
+    const p = m && podeAbrir(m) ? dom.onboardingParaAbrir(E().ctx, m.id) : null;
+    if (!p) return "";
+    return '<button class="btn sec" data-acao="abrir-onboarding" data-membro="' + esc(m.id) + '">' + icone("onboarding", 15) + (p.acao === "criar" ? " Abrir onboarding" : " Reabrir onboarding") + "</button>";
+  }
+  ui.acoes["abrir-onboarding"] = function (el) {
+    const ctx = E().ctx;
+    const m0 = ctx.idx.membro[el.dataset.membro];
+    const p = m0 && dom.onboardingParaAbrir(ctx, m0.id);
+    if (!p) return;
+    const m = dom.infoMembro(ctx, m0);
+    if (p.acao === "criar" && !m0.ingresso) { window.alert("Falta a data de ingresso de " + m.nome + ". Preencha em Editar cadastro (RH) e abra o onboarding de novo."); return; }
+    const aviso = p.acao === "criar"
+      ? "Abrir o onboarding de " + m.nome + "?\n\nO Dia 1 é o ingresso (" + calc.fmtDataAno(m0.ingresso) + "). As avaliações do 1º, 2º e 3º mês que já passaram aparecem como atrasadas e podem ser registradas agora."
+      : "Reabrir o onboarding de " + m.nome + "?\n\nEle volta para a fase " + (dom.statusOnboarding(ctx, Object.assign({}, p.item, { estagio: p.estagio })).fase) + ", com o que já foi registrado.";
+    if (!window.confirm(aviso)) return;
+    ui.salvar(el, async () => {
+      let id;
+      if (p.acao === "criar") {
+        const novo = await ui.criar("onboarding", { titulo: "Onboarding · " + m.nome, membroId: m0.id, responsavel: m0.responsavel, ingresso: m0.ingresso, senioridade: m0.senioridade, autor: E().eu.id, estagio: "NEW" });
+        id = novo.id;
+      } else {
+        await ui.atualizar("onboarding", p.item.id, { estagio: p.estagio });
+        id = p.item.id;
+      }
+      try { await E().repo.comentar("onboarding", id, "Onboarding " + (p.acao === "criar" ? "aberto" : "reaberto") + " fora do prazo por " + E().eu.nome + " em " + calc.fmtDataAno(ctx.hoje) + "."); } catch (e) { /* o comentário não impede */ }
+      ui.navegar("#/onboarding/" + id);
+    }, { mensagem: "Onboarding de " + m.nome + (p.acao === "criar" ? " aberto." : " reaberto.") });
+  };
+
+  GP.telas.onboarding = { resumoHtml, ESTAGIO_POR_FASE, textoFicha, COR_LEITURA, botaoAbrir };
 })(window);

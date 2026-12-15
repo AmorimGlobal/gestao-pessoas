@@ -134,6 +134,7 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Avaliações do mês:** as entregas viram itens de "Leituras de entrega" (origem Onboarding), avaliados na régua 100, 70, 30 e 0. Uma entrega tirada da lista vai para "Cancelada".
   - **Classificação:** o resultado usa a regra do patamar por senioridade da 3.2 até o RH mandar a fórmula final.
   - **Privacidade:** notas e justificativas nunca vão para o membro.
+  - **Abrir fora do prazo (15/12/2026, pedido da Luciele para o Alexandre):** a sincronização e o cadastro só criam o onboarding até o Dia 90, então quem passou disso sem onboarding (ou com um encerrado antes da avaliação do 3º mês) sumia da tela. O card do membro tem "Abrir onboarding" / "Reabrir onboarding" (`dom.onboardingParaAbrir`, `GP.telas.onboarding.botaoAbrir`) para o RH, o administrador e a liderança direta. Cria em Preparação com o ingresso do Membros, ou volta o encerrado para a fase da primeira avaliação que falta; as avaliações passadas ficam atrasadas e podem ser registradas.
 - **`build.js` compila o JS (`new Function`) antes de gravar**: um erro de sintaxe derruba o build, e a Vercel mantém a versão anterior no ar.
 - **Mudou o esquema?** Altere `20-schema.js`, rode os testes, rode o provisionamento (simulação primeiro) e reconstrua.
 

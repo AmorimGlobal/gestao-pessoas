@@ -399,6 +399,21 @@
   function onboardingDo(ctx, membroId) {
     return doMembro(ctx, "onboarding", membroId).filter((o) => o.estagio !== "FAIL").sort((a, b) => (a.ingresso < b.ingresso ? 1 : -1))[0] || null;
   }
+  /** Abrir o onboarding fora do prazo (15/12/2026): quem passou dos 90 dias sem onboarding (a
+      sincronização e o cadastro só criam até o dia 90) ou com um encerrado antes da avaliação do
+      3º mês. Devolve { acao: "criar" }, { acao: "reabrir", item, estagio } ou null (já em andamento,
+      concluído com as 3 avaliações, ou membro fora do app). */
+  function onboardingParaAbrir(ctx, membroId) {
+    const m = ctx.idx.membro[membroId];
+    if (!m || ESTAGIOS_FORA.indexOf(m.estagio) >= 0) return null;
+    const obs = doMembro(ctx, "onboarding", membroId).slice().sort((a, b) => (a.ingresso < b.ingresso ? 1 : -1));
+    if (obs.some((o) => ["SUCCESS", "FAIL"].indexOf(o.estagio) < 0)) return null;
+    if (!obs.length) return { acao: "criar" };
+    const ob = obs[0];
+    if (ob.al3Data) return null;
+    const estagio = ob.al2Data ? "MAR_ABERTO" : ob.al1Data ? "IMERSAO" : ob.fichaEm ? "ANCORAGEM" : "NEW";
+    return { acao: "reabrir", item: ob, estagio };
+  }
 
   /* ================================================================ 1:1 mensal (reunião de 29/10/2026) */
   /** Sem o processo "1:1 mensais" no portal (falta rodar a configuração), o 1:1 mensal não cobra ninguém */
@@ -1235,7 +1250,7 @@
     areaDaPessoa, pessoasDaArea, soFuncao,
     feriadosDe, feriadosDoMembro, feriadosOficiais, feriadosCadastrados, feriadosDoAno, calendarioFeriados, ausenciasAprovadas, SIGLA_ABRANGENCIA,
     feedbackValido, feedbacksDo, editavel, ultimoFeedback,
-    cicloDo, cicloAnterior, combinados, statusCiclo, janelaO2O, proximaJanelaO2O, DIAS_JANELA_O2O, statusOnboarding, onboardingDo, statusPlano, planoAtivoDo,
+    cicloDo, cicloAnterior, combinados, statusCiclo, janelaO2O, proximaJanelaO2O, DIAS_JANELA_O2O, statusOnboarding, onboardingDo, onboardingParaAbrir, statusPlano, planoAtivoDo,
     temMensal, mensaisDo, mensalNoMes, situacaoMensal, ultimoDiaUtil,
     verificarRegistros, destinoEncerramento, aprovadorDe,
     pendenciasDe, ordenarPendencias, aprovacoesPendentes, filaRH,

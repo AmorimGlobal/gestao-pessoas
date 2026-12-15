@@ -399,3 +399,24 @@ test("área da pessoa (pedido do RH, 11/12/2026): a Ficha mostra só a área do 
   assert.equal(dom.soFuncao(""), "");
   assert.equal(dom.soFuncao(undefined), "");
 });
+
+test("abrir o onboarding fora do prazo: criar, reabrir ou nada", () => {
+  const base = contexto("3");
+  // quem já está em onboarding não ganha outro
+  assert.equal(dom.onboardingParaAbrir(base, "3"), null);
+  const d = require("../src/js/45-demo.js").dadosDemo();
+  const semOb = d.registros.membros.find((m) => m.estagio === "ATIVO" && !d.registros.onboarding.some((o) => o.membroId === m.id));
+  const montar = (onboarding) => dom.indexar({ hoje: "2026-12-15", eu: { id: "3", admin: false }, config: d.config, usuarios: d.usuarios, departamentos: d.departamentos,
+    registros: Object.assign({}, d.registros, { onboarding }), vagas: d.vagas, feriados: { nacionais: calc.feriadosNacionais(2026) } });
+  // passou dos 90 dias sem onboarding: criar
+  assert.deepEqual(dom.onboardingParaAbrir(montar(d.registros.onboarding), semOb.id), { acao: "criar" });
+  // encerrado depois do 1º mês: reabre na Imersão
+  const enc = { id: "990", membroId: semOb.id, ingresso: "2026-07-01", estagio: "FAIL", fichaEm: "2026-07-02", al1Data: "2026-08-01" };
+  const r = dom.onboardingParaAbrir(montar(d.registros.onboarding.concat([enc])), semOb.id);
+  assert.equal(r.acao, "reabrir");
+  assert.equal(r.item.id, "990");
+  assert.equal(r.estagio, "IMERSAO");
+  // concluído com as 3 avaliações: nada
+  const fim = Object.assign({}, enc, { estagio: "SUCCESS", al2Data: "2026-09-01", al3Data: "2026-10-01" });
+  assert.equal(dom.onboardingParaAbrir(montar(d.registros.onboarding.concat([fim])), semOb.id), null);
+});
