@@ -159,6 +159,8 @@ A Liderança confirma pedidos da equipe, por isso precisa de **Editar** nesta ta
 
 Liderança, Coordenação e RH são listas de pessoas. Quem passar a liderar alguém precisa entrar na função pela tela.
 
+**Onboarding acompanhado por quem é de outra área (17/12/2026):** uma sexta função, com "Todos abertos" em Onboarding, Membros e Leituras de entrega, para as lideranças que acompanham o onboarding de alguém fora da própria estrutura. Funciona junto com os itens que o app deixa "disponíveis para todos" (seção 20).
+
 **O RH precisa de "Todos" mesmo.** O app lê os registros com o login de quem usa. Com "Do departamento", a pessoa do RH só enxerga o próprio setor, e em "Ver como outra pessoa" a equipe da liderança escolhida aparece vazia. Foi o que aconteceu em 28/10/2026. Desde 29/10/2026 o app avisa o RH e o administrador no topo da tela quando a permissão esconde registros: ele compara o que o login leu com o total do processo, contado no servidor por `api/contagem.js`, com o mesmo `BITRIX_WEBHOOK_URL` e `GP_AVISAR_IDS`.
 
 Mais três permissões:
@@ -836,3 +838,13 @@ Pedido do usuário para o RH (Luciele): uma ferramenta única com as entradas, a
      - uma semana já aprovada e trocada muda de data, e a pessoa recebe o aviso.
      O calendário é o do ano até a semana do Ano-Novo passar; depois, o seguinte. Para tirar uma semana registrada, o RH abre a ausência e exclui. Se a gravação parar no meio, salvar de novo grava só o que faltou.
    - **Saldo de pausa remunerada:** a semana coletiva não desconta do saldo que o RH informou, que é o que resta dos 23 dias (a lista de 01/12/2026 trazia 7, 8, 15 e 16). Nos anos de contrato (30 dias), ela continua contando. A semana coletiva sozinha pela frente não faz a situação virar "Férias agendadas"; durante ela, a pessoa aparece "De férias".
+
+## 20. Onboarding acompanhado por lideranças de outra área (17/12/2026)
+
+Pedido do RH: dois membros de um setor ligado direto à área precisavam aparecer no Onboarding de duas lideranças de um setor vizinho, que trabalham com eles, e essas lideranças também avaliam. A estrutura da empresa no Bitrix **não muda**: a equipe e a liderança direta continuam vindo dela.
+
+1. **No app (um administrador do Bitrix):** Onboarding → o onboarding da pessoa → quadro **"Também acompanham"** → **Adicionar** e escolher quem. O ✕ tira. A lista fica na configuração do app (`config.onboardingAcompanham = { <id do onboarding>: [{id, nome}] }`, que só um administrador grava), e nunca no código, porque o repositório é público.
+2. **O que o app faz no CRM ao gravar:** deixa **"disponível para todos"** (`opened = Y`) só o item do onboarding, o item do membro no Membros e as avaliações (Leituras de entrega) daquele onboarding. As avaliações registradas depois nascem abertas (`aberto` em 65-ui-onboarding.js). Ao tirar a última pessoa, fecha tudo de novo; o membro só fecha se nenhum outro onboarding dele tiver quem acompanha. Em 17/12/2026 nenhum item dessas três tabelas estava aberto.
+3. **Permissão (à mão, uma vez por pessoa):** quem acompanha precisa de uma função na seção "Gestão de Pessoas" com **"Todos abertos"** em Onboarding (Ler, Editar), Leituras de entrega (Ler, Adicionar, Editar) e Membros (Ler, Editar: no Dia 90 o app passa o membro para Ativo), e "Para qualquer etapa" nas três. A função foi feita por script do console, guardado fora do repositório. Como nenhum outro item está aberto, a função não mostra mais nada.
+4. **Para quem acompanha, no app:** o onboarding aparece na lista do Onboarding com "você acompanha", e a pessoa completa a Ficha, envia e registra as avaliações como a liderança direta. Não entra na equipe dela (Minha equipe, pendências, avisos das 8h, Agenda): quem recebe as cobranças continua sendo a liderança direta.
+5. **Cuidado:** se alguém marcar à mão outro item dessas tabelas como "disponível para todos" no CRM, as pessoas dessa função passam a lê-lo.

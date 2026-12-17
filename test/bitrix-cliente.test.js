@@ -63,6 +63,15 @@ test("navegador: descobre os processos, grava e lê um item com lista, pessoa, d
   assert.equal(f.tipo, "Reconhecimento");
   assert.equal(f.retroativo, false);
   await repo.atualizar("membros", m.id, { cidade: "São Paulo (SP)" });
+  assert.equal(m.aberto, false); // o app cria tudo fechado (opened = N)
+  // "disponível para todos" (17/12/2026): quem acompanha um onboarding de outra área lê pelo item aberto
+  bx.estado.chamadas.length = 0;
+  const aberto = await repo.atualizar("membros", m.id, { aberto: true });
+  assert.equal(aberto.aberto, true);
+  const upd = bx.estado.chamadas.filter((x) => x.metodo === "crm.item.update").map((x) => x.params.fields);
+  assert.equal(upd.length, 1);
+  assert.equal(JSON.stringify(upd[0]), JSON.stringify({ opened: "Y" })); // só o opened, nada dos outros campos
+  assert.equal((await repo.atualizar("membros", m.id, { aberto: false })).aberto, false);
   const lista = await repo.listar("membros");
   assert.equal(lista.length, 1);
   assert.equal(lista[0].cidade, "São Paulo (SP)");

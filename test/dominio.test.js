@@ -74,6 +74,23 @@ test("Conquistas recentes: 5 entre 08/09 e 08/10", () => {
   assert.equal(c.length, 5);
 });
 
+test("onboarding acompanhado por liderança de outra área (config.onboardingAcompanham, 17/12/2026)", () => {
+  const ctx = contexto("3");
+  const ob = dom.onboardingDo(ctx, "3");
+  assert.deepEqual(dom.acompanhantesDo(ctx, ob), []);
+  assert.deepEqual(dom.onboardingsAcompanhados(ctx, "99"), []);
+  // a lista aceita {id, nome} e o ID solto
+  ctx.config = Object.assign({}, ctx.config, { onboardingAcompanham: { [ob.id]: [{ id: "99", nome: "Outra Área" }, "98"] } });
+  assert.deepEqual(dom.acompanhantesDo(ctx, ob), ["99", "98"]);
+  assert.deepEqual(dom.onboardingsAcompanhados(ctx, "99").map((o) => o.id), [ob.id]);
+  assert.deepEqual(dom.onboardingsAcompanhados(ctx, "98").map((o) => o.id), [ob.id]);
+  assert.deepEqual(dom.onboardingsAcompanhados(ctx, "3"), []);
+  // acompanhar não põe ninguém na equipe nem muda quem vê o membro
+  assert.equal(dom.equipeDe(ctx, "99").length, 0);
+  assert.ok(!dom.papeis(ctx, "99").lideranca);
+  assert.deepEqual(nomes(ctx, dom.equipeDe(ctx, "3")), ["Ana", "Bruno", "Daniela", "Eduardo", "Fernanda", "Gustavo"]);
+});
+
 test("Onboarding da Daniela: dia 43, Ancoragem 85 contra patamar 60, Alinhamento 2 em 26/10", () => {
   const ctx = contexto("3");
   const s = dom.statusOnboarding(ctx, dom.onboardingDo(ctx, "3"));

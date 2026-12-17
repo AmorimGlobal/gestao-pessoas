@@ -35,6 +35,10 @@
     if (partes[0]) return telaOnboarding(partes[0]);
     const ctx = E().ctx;
     const doMembro = ui.membrosDaVisao().map((m) => dom.onboardingDo(ctx, m.id)).filter(Boolean);
+    // os de outra área que a pessoa acompanha (config.onboardingAcompanham); o membro precisa estar legível no CRM
+    dom.onboardingsAcompanhados(ctx, E().eu.id).forEach((o) => {
+      if (ctx.idx.membro[o.membroId] && !doMembro.some((x) => x.id === o.id)) doMembro.push(o);
+    });
     const ativos = doMembro.filter((o) => ["SUCCESS", "FAIL"].indexOf(o.estagio) < 0).map((o) => dom.statusOnboarding(ctx, o))
       .sort((a, b) => String(a.ingresso || "").localeCompare(String(b.ingresso || "")));
     const ano = calc.addDias(ctx.hoje, -365);
@@ -74,7 +78,8 @@
         const mes = (a) => '<span class="nota-mini"><b>' + (a.nota === null ? "—" : a.nota) + (a.patamar !== undefined ? ' <span class="muted" style="font-weight:400;font-size:11.5px">/ ' + a.patamar + "</span>" : "") + "</b>" +
           (a.resultado ? c.tag((a.registrado ? "" : "Prévia: ") + a.resultado, COR_RESULTADO[a.resultado]) : '<span class="muted" style="font-size:11.5px">' + (a.registrado ? "sem nota" : "até " + calc.fmtData(a.data)) + "</span>") + "</span>";
         const fim = emAndamento ? (s.proximo ? esc(s.proximo.rotulo) + "<br>" + c.prazo(s.proximo.data) : "—") : (s.item.continuidade ? c.tag(s.item.continuidade, s.item.continuidade === "Continuidade confirmada" ? "verde" : "ambar") : "—");
-        return '<tr class="clicavel" data-rota="#/onboarding/' + esc(s.item.id) + '"><td>' + c.pessoa(m, s.dia > 0 ? "Dia " + Math.min(s.dia, 90) + " de 90 · " + esc(s.fase) : "começa em " + calc.fmtData(s.ingresso), 30) + "</td><td>" + ficha + "</td>" +
+        const acompanha = dom.acompanhantesDo(ctx, s.item).indexOf(String(E().eu.id)) >= 0 ? " · você acompanha" : "";
+        return '<tr class="clicavel" data-rota="#/onboarding/' + esc(s.item.id) + '"><td>' + c.pessoa(m, (s.dia > 0 ? "Dia " + Math.min(s.dia, 90) + " de 90 · " + esc(s.fase) : "começa em " + calc.fmtData(s.ingresso)) + acompanha, 30) + "</td><td>" + ficha + "</td>" +
           s.alinhamentos.map((a) => "<td>" + mes(a) + "</td>").join("") + (s.alinhamentos.length ? "" : "<td></td><td></td><td></td>") + "<td>" + fim + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
@@ -111,6 +116,7 @@
     h += '<div class="card"><div class="passos">' + FASES.concat(["Concluído"]).map((f, i) => '<span class="p ' + (o.estagio === "SUCCESS" || i < idxFase ? "feito" : i === idxFase ? "atual" : "") + '">' + esc(f) + "</span>").join("") + "</div>" +
       c.dados([["Liderança (o Leme)", dom.pessoa(ctx, m.lideranca).nome], ["Supervisão (a Bússola)", o.supervisao ? dom.pessoa(ctx, o.supervisao).nome : "a definir"], ["Colega (o Mapa)", o.colega ? dom.pessoa(ctx, o.colega).nome : "a definir"],
         ["Patamar da senioridade", s.senioridade ? "1º mês " + patamar["Ancoragem"] + " · 2º mês " + patamar["Imersão"] + " · 3º mês " + patamar["Mar Aberto"] : "—"], ["Revisão esperada", s.revisaoEsperada]]) + "</div>";
+    h += acompanhamHtml(o);
     h += fichaHtml(o, s, m);
     // Evolução das notas
     h += '<div class="card"><h3>Evolução das notas<span class="extra muted">a linha tracejada é o patamar da senioridade</span></h3>' + evolucaoHtml(s) + "</div>";
@@ -120,6 +126,60 @@
     h += '<p class="muted" style="font-size:12px">' + icone("cadeado", 13) + " " + esc(PRIVADO) + "</p>";
     return h;
   }
+  /* ---------------- quem também acompanha (lideranças de outra área, 17/12/2026) ---------------- */
+  // A lista fica na configuração do app, que só um administrador do Bitrix grava (BX24.appOption.set).
+  const souAdmin = () => !!(E().euReal || E().eu || {}).admin;
+  function acompanhamHtml(o) {
+    const ctx = E().ctx;
+    const lista = ((E().config || {}).onboardingAcompanham || {})[o.id] || [];
+    const admin = souAdmin();
+    if (!lista.length && !admin) return "";
+    const nome = (u) => u.nome || dom.pessoa(ctx, u.id).nome || "ID " + u.id;
+    return '<div class="card"><h3>Também acompanham<span class="extra muted">lideranças de outra área que veem e avaliam este onboarding</span></h3>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+      (lista.length ? lista.map((u) => '<span class="tag azul">' + esc(nome(u)) + (admin ? ' <a href="#" data-acao="acompanha-remover" data-id="' + esc(o.id) + '" data-pessoa="' + esc(u.id) + '" aria-label="Remover">✕</a>' : "") + "</span>").join("")
+        : '<span class="muted">Só a cadeia de liderança do membro e o RH.</span>') +
+      (admin ? '<button class="btn peq sec" data-acao="acompanha-adicionar" data-id="' + esc(o.id) + '">' + icone("mais", 13) + " Adicionar</button>" : "") + "</div>" +
+      (admin ? '<p class="muted" style="font-size:12px;margin:10px 0 0">Ao adicionar, o onboarding, o cadastro do membro e as avaliações ficam "disponíveis para todos" no CRM. ' +
+        'Quem acompanha precisa estar numa função do CRM com "Todos abertos" em Onboarding, Membros e Leituras de entrega; sem ela, não vê nada. Nenhum outro item do app fica aberto.</p>' : "") + "</div>";
+  }
+  /** Grava a lista e abre (ou fecha) no CRM o que quem acompanha precisa ler: o onboarding, o item do membro e as
+      avaliações (Leituras de entrega) dele. Primeiro o CRM, depois a configuração. */
+  function gravarAcompanhantes(oid, mudar, mensagem) {
+    const ctx = E().ctx;
+    const o = ctx.idx.porId.onboarding[oid];
+    if (!o) return null;
+    const cfg = JSON.parse(JSON.stringify(E().config || {}));
+    const mapa = Object.assign({}, cfg.onboardingAcompanham);
+    const pessoas = mudar((mapa[oid] || []).slice());
+    if (pessoas.length) mapa[oid] = pessoas; else delete mapa[oid];
+    cfg.onboardingAcompanham = mapa;
+    const abrir = pessoas.length > 0;
+    // o membro fica aberto enquanto algum onboarding dele tiver quem acompanha
+    const outro = Object.keys(mapa).some((id) => id !== String(oid) && ctx.idx.porId.onboarding[id] && ctx.idx.porId.onboarding[id].membroId === o.membroId);
+    const membro = ctx.idx.membro[o.membroId];
+    const leituras = (ctx.registros.leituras || []).filter((l) => l.onboardingId === o.id);
+    return ui.salvar(null, async () => {
+      if (!!o.aberto !== abrir) await ui.atualizar("onboarding", o.id, { aberto: abrir });
+      if (membro && !!membro.aberto !== (abrir || outro)) await ui.atualizar("membros", membro.id, { aberto: abrir || outro });
+      for (const l of leituras) if (!!l.aberto !== abrir) await ui.atualizar("leituras", l.id, { aberto: abrir });
+      await E().repo.salvarConfig(cfg);
+      E().config = cfg;
+      E().ctx.config = cfg;
+    }, { mensagem, fechar: false });
+  }
+  ui.acoes["acompanha-adicionar"] = async function (el) {
+    const escolhidos = await E().repo.selecionarUsuarios(true);
+    if (!escolhidos || !escolhidos.length) return;
+    return gravarAcompanhantes(el.dataset.id, (lista) => {
+      escolhidos.forEach((u) => { if (!lista.some((x) => String(x.id) === String(u.id))) lista.push({ id: String(u.id), nome: u.nome }); });
+      return lista;
+    }, "Pronto: " + escolhidos.map((u) => primeiroNome(u.nome)).join(", ") + " também acompanha(m) este onboarding.");
+  };
+  ui.acoes["acompanha-remover"] = function (el) {
+    return gravarAcompanhantes(el.dataset.id, (lista) => lista.filter((x) => String(x.id) !== String(el.dataset.pessoa)), "Removido de quem acompanha.");
+  };
+
   function fichaHtml(o, s, m) {
     const enviada = s.fichaEnviada ? c.tag("Enviada em " + calc.fmtData(String(o.fichaEnviadaEm).slice(0, 10)) + " para " + (m.email || "o membro"), "verde") : s.fichaOk ? c.tag("Ainda não enviada ao membro", "ambar") : c.prazo(s.prazoFicha);
     const lista = (txt) => { const l = linhasDe(txt); return l.length ? '<ul style="margin:4px 0 0;padding-left:18px">' + l.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : '<span class="muted">—</span>'; };
@@ -418,7 +478,8 @@
       for (const x of entregas) {
         const base = { titulo: x.titulo, leitura: x.leitura, lidaEm: d.data, autor: E().eu.id, estagio: "SUCCESS" };
         if (x.id) await ui.atualizar("leituras", x.id, base);
-        else await ui.criar("leituras", Object.assign(base, { membroId: m.id, responsavel: m.responsavel, origem: "Onboarding", fase: a.fase, onboardingId: o.id, trimestre: calc.trimestreDe(d.data).chave }));
+        // onboarding com quem acompanha de outra área: a avaliação nasce aberta, senão essa pessoa não a lê
+        else await ui.criar("leituras", Object.assign(base, { membroId: m.id, responsavel: m.responsavel, origem: "Onboarding", fase: a.fase, onboardingId: o.id, trimestre: calc.trimestreDe(d.data).chave }, o.aberto ? { aberto: true } : {}));
       }
       // tirada da lista: vai para "Cancelada" (não some do histórico do Bitrix)
       for (const l of tiradas) await ui.atualizar("leituras", l.id, { estagio: "FAIL" });

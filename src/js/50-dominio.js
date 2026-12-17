@@ -398,6 +398,18 @@
       atrasado: alinhamentos.some((a) => a.atrasado) || (!ob.fichaEm && atrasou(ctx, prazoFicha)),
     };
   }
+  /** Quem também acompanha um onboarding sem ser da cadeia de liderança do membro (pedido do RH, 17/12/2026: as
+      lideranças de outra área que trabalham com o novo membro também avaliam). A lista fica na configuração do app
+      (config.onboardingAcompanham = { <id do onboarding>: [{id, nome}] }), e não no código, porque o repositório
+      é público. A leitura no CRM vem do item "disponível para todos" (aberto) mais a função "Todos abertos". */
+  function acompanhantesDo(ctx, ob) {
+    const mapa = (ctx.config && ctx.config.onboardingAcompanham) || {};
+    return (mapa[String((ob && ob.id) || "")] || []).map((x) => String((x && typeof x === "object" ? x.id : x) || "")).filter(Boolean);
+  }
+  function onboardingsAcompanhados(ctx, uid) {
+    const id = String(uid || "");
+    return (ctx.registros.onboarding || []).filter((o) => acompanhantesDo(ctx, o).indexOf(id) >= 0);
+  }
   function onboardingDo(ctx, membroId) {
     return doMembro(ctx, "onboarding", membroId).filter((o) => o.estagio !== "FAIL").sort((a, b) => (a.ingresso < b.ingresso ? 1 : -1))[0] || null;
   }
@@ -1252,7 +1264,7 @@
     areaDaPessoa, pessoasDaArea, soFuncao,
     feriadosDe, feriadosDoMembro, feriadosOficiais, feriadosCadastrados, feriadosDoAno, calendarioFeriados, ausenciasAprovadas, SIGLA_ABRANGENCIA,
     feedbackValido, feedbacksDo, editavel, ultimoFeedback,
-    cicloDo, cicloAnterior, combinados, statusCiclo, janelaO2O, proximaJanelaO2O, DIAS_JANELA_O2O, statusOnboarding, onboardingDo, onboardingParaAbrir, statusPlano, planoAtivoDo,
+    cicloDo, cicloAnterior, combinados, statusCiclo, janelaO2O, proximaJanelaO2O, DIAS_JANELA_O2O, statusOnboarding, onboardingDo, onboardingParaAbrir, acompanhantesDo, onboardingsAcompanhados, statusPlano, planoAtivoDo,
     temMensal, mensaisDo, mensalNoMes, situacaoMensal, ultimoDiaUtil,
     verificarRegistros, destinoEncerramento, aprovadorDe,
     pendenciasDe, ordenarPendencias, aprovacoesPendentes, filaRH,

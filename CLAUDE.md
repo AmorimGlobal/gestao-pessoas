@@ -95,7 +95,7 @@ docs/                 configuração manual no Bitrix e tabela 2.7 / validaçõe
 
 ```
 node build.js                         # SEMPRE depois de mexer em src/ (gera dist/ e api/app.js)
-node --test test/*.test.js            # 253 testes; os exemplos da 4.5 são casos de teste
+node --test test/*.test.js            # 259 testes; os exemplos da 4.5 são casos de teste
 node tools/provisionar.js --webhook https://<portal>/rest/<user>/<token>/ --simular
 ```
 
@@ -272,6 +272,10 @@ Teste no navegador: rode `node build.js` e abra `dist/index.html` (é a demonstr
   - **Demonstração:** `?papel=financeiro` entra como Bruno, que está no papel.
   - **Nomes repetidos na planilha (mesmo dia):** o card com o nome completo ("Adrielle Chiesa Gaio") não achava o membro com o nome curto do Bitrix ("Adrielle Chiesa") e virava duas linhas. `acharPorNome` liga quando todas as palavras do nome do Bitrix estão no card e só um membro cabe (fora do modo estrito, que vale para contrato encerrado).
   - **Falta no portal:** pôr as pessoas do financeiro em Configuração → Papéis no app → Financeiro, e o RH preencher os salários que faltam.
+- **17/12/2026, onboarding acompanhado por lideranças de outra área (pedido do RH; docs seção 20):** duas lideranças de um setor vizinho também veem e avaliam o onboarding de membros que a estrutura do Bitrix põe em outro ramo. O usuário pediu para **não mudar a estrutura**.
+  - **Quem:** `config.onboardingAcompanham = { <id do onboarding>: [{id, nome}] }`, gravado por um administrador no quadro "Também acompanham" da tela do onboarding (`acompanhamHtml`, `gravarAcompanhantes` em 65-ui-onboarding.js). `dom.acompanhantesDo` e `dom.onboardingsAcompanhados` leem; a lista do Onboarding soma esses aos da visão e marca "você acompanha".
+  - **Leitura no CRM:** o campo nativo `opened` ("disponível para todos") virou `aberto` em 35-registros.js (`normalizar`/`montarCampos`). Ao gravar quem acompanha, o app abre só o onboarding, o item do membro e as Leituras de entrega dele; as avaliações novas desse onboarding nascem abertas. Uma função da seção "Gestão de Pessoas" com "Todos abertos" nas três tabelas dá a leitura (script do console fora do repositório). Em 17/12/2026 nenhum item delas estava aberto.
+  - **Fora de propósito:** quem acompanha não ganha o membro na equipe, nas pendências, nos avisos das 8h nem na Agenda.
 - **07/12/2026, "Ausências Programadas" e o grupo que não tira férias junto (pedidos do RH, docs seção 18, itens 7 e 8):**
   - **Nome do módulo:** "Férias" e "Férias e ausências" viraram "Ausências Programadas" no menu, nos títulos, nos voltar e nos avisos. A tabela do CRM continua "Férias e ausências" (o título é a chave da descoberta), e o tipo continua "Férias". A CEO ganhou o módulo (`ROTAS_CEO`), para validar o grupo.
   - **Grupo:** `gp_config.feriasGrupo = { pessoas: [{id, nome}], validador: {id, nome} }` (Configuração → "Ausências Programadas: grupo que não tira férias junto"). Nada disso vai para o código: o repositório é público.
