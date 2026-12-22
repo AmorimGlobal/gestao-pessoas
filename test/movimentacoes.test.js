@@ -403,6 +403,75 @@ test("salários atuais: a planilha, o que vai para o card e o Excel do financeir
   assert.ok(!Object.keys(ana).some((k) => /cpf|rg|endere/i.test(k)));
 });
 
+test("planilha editável (22/12/2026): cada coluna vai para o card e para o cadastro do app", () => {
+  const r = cenario();
+  const por = (nome) => M.planilhaSalarios(r).find((l) => l.nome === nome);
+  const autor = { nome: "Luciele" };
+  // a função guarda o departamento no Membros e vai sem ele para o card; o nível só vai ao cadastro
+  assert.equal(M.trocarFuncao("Imigração · Analista", "Coordenadora"), "Imigração · Coordenadora");
+  assert.equal(M.trocarFuncao("", "Closer"), "Closer");
+  const ana = M.planoLinhaSalarios(por("Ana Souza"), { funcao: "Coordenadora", nivel: "Analista III", vinculo: "PJ", entrada: "2024-03-04", salario: "5.000" }, { autor, hoje: HOJE });
+  assert.deepEqual(ana.erros, []);
+  assert.deepEqual(ana.mudou, ["vínculo", "função", "nível", "entrada", "salário"]);
+  assert.deepEqual(ana.negocio.campos, { [C.vinculo]: "PJ", [C.funcao]: "Coordenadora", [C.entrada]: "2024-03-04", [C.salario]: "R$5.000,00", [C.salarioExtenso]: "cinco mil reais" });
+  assert.deepEqual(ana.membro, { contrato: "PJ", funcao: "Imigração · Coordenadora", nivel: "Analista III" });
+  assert.match(ana.negocio.comentario, /Vínculo: Associado → PJ\./);
+  assert.match(ana.negocio.comentario, /Data de entrada: 11\/03\/2024 → 04\/03\/2024\./);
+  assert.match(ana.negocio.comentario, /Por Luciele em 03\/12\/2026\./);
+  // o que não mudou não grava nada
+  const igual = M.planoLinhaSalarios(por("Ana Souza"), { vinculo: "associado", funcao: "Analista", nivel: "Analista II", entrada: "2024-03-11", salario: "4.200,00" }, { autor, hoje: HOJE });
+  assert.deepEqual([igual.mudou, igual.negocio, igual.membro], [[], null, null]);
+  // virou estágio: o salário digitado vai para a bolsa
+  const est = M.planoLinhaSalarios(por("Otávio Ramos"), { vinculo: "Estágio Profissional", salario: "1500" }, { autor, hoje: HOJE });
+  assert.deepEqual(Object.keys(est.negocio.campos), [C.vinculo, C.bolsa]);
+  assert.equal(est.membro.contrato, "Estágio");
+  // vínculo fora das opções, data e valor errados: nada é gravado
+  const ruim = M.planoLinhaSalarios(por("Ana Souza"), { vinculo: "Freelancer", entrada: "ontem", salario: "abc" }, { autor, hoje: HOJE, opcoesVinculo: ["PJ", "Associado"] });
+  assert.equal(ruim.erros.length, 3);
+  assert.equal(ruim.negocio, null);
+  // sem card: só função e nível (no cadastro); vínculo, entrada e salário não têm onde ficar
+  const nina = M.planoLinhaSalarios(por("Nina Barbosa"), { funcao: "Analista", nivel: "Analista I" }, { autor, hoje: HOJE });
+  assert.deepEqual([nina.negocio, nina.membro], [null, { funcao: "Analista", nivel: "Analista I" }]);
+  assert.equal(M.planoLinhaSalarios(por("Nina Barbosa"), { salario: "3000" }, { autor, hoje: HOJE }).erros.length, 1);
+  // fora do app (só o card): a função vai ao card, o nível não tem onde ficar
+  const rod = M.planoLinhaSalarios(por("Rodrigo Nunes"), { funcao: "SDR" }, { autor, hoje: HOJE });
+  assert.deepEqual([rod.negocio.campos, rod.membro], [{ [C.funcao]: "SDR" }, null]);
+  assert.equal(M.planoLinhaSalarios(por("Rodrigo Nunes"), { nivel: "Analista I" }, { autor, hoje: HOJE }).erros.length, 1);
+  // a função do card aparece para quem não tem função no cadastro
+  const r2 = M.montar({ negocios: [card("1", "Ana Souza", "C7:3", { [C.funcao]: "Closer" })], etapas: ETAPAS, membros: [membro("1", "100", "Ana Souza")], nomeDe: (m) => m.titulo, hoje: HOJE });
+  assert.equal(r2.pessoas[0].funcao, "Closer");
+});
+
+test("tirar da planilha (22/12/2026): o card vai para Desligamentos com a data de saída", () => {
+  const r = cenario();
+  const por = (nome) => M.planilhaSalarios(r).find((l) => l.nome === nome);
+  const o = { etapas: ETAPAS, autor: { nome: "Luciele" }, hoje: HOJE };
+  assert.equal(M.etapaDeSaida(ETAPAS).id, "C7:LOSE");
+  assert.deepEqual(M.etapasParaTirar(ETAPAS).map((e) => e.id), ["C7:LOSE", "C7:15", "C7:UC_OPWR3I"]);
+  const p = M.planoTirarDaLista(por("Ana Souza"), { etapa: "C7:LOSE", saida: "2026-12-02", tipoSaida: "Voluntário", motivoSaida: "Outra Proposta Profissional", cadastro: "SUCCESS", observacao: "Pediu para sair." }, o);
+  assert.deepEqual(p.erros, []);
+  assert.deepEqual(p.negocio, { id: "1", estagio: "C7:LOSE", campos: { [C.saida]: "2026-12-02", [C.tipoSaida]: "Voluntário", [C.motivoSaida]: "Outra Proposta Profissional" }, comentario: p.negocio.comentario });
+  assert.match(p.negocio.comentario, /Card movido para "Desligamentos"\.\nData de saída: 02\/12\/2026\.\nDesligamento: Voluntário · Outra Proposta Profissional\.\nObservação: Pediu para sair\./);
+  assert.deepEqual(p.membro, { estagio: "SUCCESS" });
+  assert.match(p.comentarioMembro, /cadastro em Encerrado/);
+  // Desligamentos pede a data; a saída não vem antes da entrada; a coluna precisa ser final
+  assert.deepEqual(M.planoTirarDaLista(por("Ana Souza"), { etapa: "C7:LOSE", saida: "" }, o).erros, ["Informe a data de saída."]);
+  assert.equal(M.planoTirarDaLista(por("Ana Souza"), { etapa: "C7:LOSE", saida: "2020-01-01" }, o).erros.length, 1);
+  assert.equal(M.planoTirarDaLista(por("Ana Souza"), { etapa: "C7:3", saida: HOJE }, o).erros.length, 1);
+  // Processo Cancelado não pede a data; "Deixar como está" não mexe no cadastro
+  const canc = M.planoTirarDaLista(por("Gustavo Pereira"), { etapa: "C7:UC_OPWR3I", saida: "", cadastro: "" }, o);
+  assert.deepEqual([canc.erros, canc.negocio.estagio, canc.negocio.campos, canc.membro], [[], "C7:UC_OPWR3I", {}, null]);
+  // sem card: só o cadastro, e é preciso escolher
+  assert.equal(M.planoTirarDaLista(por("Nina Barbosa"), { cadastro: "" }, o).erros.length, 1);
+  const nina = M.planoTirarDaLista(por("Nina Barbosa"), { cadastro: "FAIL" }, o);
+  assert.deepEqual([nina.erros, nina.negocio, nina.membro], [[], null, { estagio: "FAIL" }]);
+  // depois de mover o card, a pessoa sai da planilha e aparece como saída
+  const negocios = [card("1", "Ana Souza", "C7:LOSE", { [C.entrada]: "2024-03-11", [C.saida]: "2026-12-02" })];
+  const r2 = M.montar({ negocios, etapas: ETAPAS, membros: [membro("1", "100", "Ana Souza")], nomeDe: (m) => m.titulo, hoje: HOJE });
+  assert.equal(M.planilhaSalarios(r2).length, 0);
+  assert.equal(r2.pessoas[0].situacao, "saiu");
+});
+
 test("salários atuais no servidor: só financeiro e RH, e só as colunas da planilha", async () => {
   const { provisionar } = require("../src/js/30-provision.js");
   const { criarBitrixFalso } = require("./fake-bitrix.js");

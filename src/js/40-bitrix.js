@@ -615,8 +615,8 @@
           bx("crm.deal.fields", {}).catch(function () { return {}; }),
         ]);
         listasPeloTexto(negocios, campos, M.LISTAS.map(function (k) { return M.CAMPOS[k]; }));
-        const fv = campos && campos[M.CAMPOS.vinculo];
-        return { etapas: reg.etapasDoFunil(etapas), negocios, categoria: cat, opcoesVinculo: fv && Array.isArray(fv.items) ? fv.items.map(function (i) { return i.VALUE; }) : [] };
+        const opcoes = function (k) { const f = campos && campos[M.CAMPOS[k]]; return f && Array.isArray(f.items) ? f.items.map(function (i) { return i.VALUE; }) : []; };
+        return { etapas: reg.etapasDoFunil(etapas), negocios, categoria: cat, opcoesVinculo: opcoes("vinculo"), opcoesTipoSaida: opcoes("tipoSaida"), opcoesMotivoSaida: opcoes("motivoSaida") };
       },
 
       /* ---------- formulários do app: o card nos funis 77 e 79 (04/11/2026) ---------- */

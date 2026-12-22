@@ -37,6 +37,7 @@
     salarioExtenso: "UF_CRM_1709728919438", // Salário (por extenso)
     bolsa: "UF_CRM_1709732583313", // Bolsa auxílio (estágio): texto, "1300 (Hum mil e trezentos reais)"
     nomeCompleto: "UF_CRM_1709728501129", // Nome Completo
+    funcao: "UF_CRM_1731590292328", // Função (texto): vazio em todos os cards em 22/12/2026; a planilha de salários passa a gravar
   };
   /** As listas do card, que o repositório troca pelo texto da opção */
   const LISTAS = ["tipoSaida", "motivoSaida", "vinculo"];
@@ -173,7 +174,7 @@
     const x = {
       id: String(n.ID), titulo: texto(n.TITLE), nomeCompleto: texto(n[CAMPOS.nomeCompleto]), etapa: etapa.nome, etapaId: etapa.id, tipoEtapa,
       entrada: dia(n[CAMPOS.entrada]), saida: dia(n[CAMPOS.saida]), tipoSaida: texto(n[CAMPOS.tipoSaida]), motivoSaida: texto(n[CAMPOS.motivoSaida]),
-      vinculo: texto(n[CAMPOS.vinculo]), salario: texto(n[CAMPOS.salario]), bolsa: texto(n[CAMPOS.bolsa]), criadoEm: dia(n.DATE_CREATE),
+      vinculo: texto(n[CAMPOS.vinculo]), salario: texto(n[CAMPOS.salario]), bolsa: texto(n[CAMPOS.bolsa]), funcao: texto(n[CAMPOS.funcao]), criadoEm: dia(n.DATE_CREATE),
     };
     if (tipoEtapa === "saida" || (x.saida && x.saida <= hoje)) x.situacao = "saiu";
     else if (!x.entrada || x.entrada > hoje) x.situacao = "contratacao";
@@ -315,7 +316,7 @@
         uid: m ? String(m.responsavel || "") : "", ligadoPor: lig ? lig.por : "", negocios: g.negocios, atual: g.atual, situacao,
         entrada: g.atual.entrada || (m && m.ingresso) || "", primeiraEntrada: g.negocios.map((x) => x.entrada).filter(Boolean)[0] || "",
         saida: situacao === "saiu" ? g.atual.saida : "", vinculo: g.atual.vinculo || (m && m.contrato) || "",
-        nivel: m ? m.nivel || "" : "", senioridade: m ? m.senioridade || "" : "", funcao: m ? m.funcao || "" : "",
+        nivel: m ? m.nivel || "" : "", senioridade: m ? m.senioridade || "" : "", funcao: (m && m.funcao) || g.atual.funcao || "",
       });
     });
     membros.forEach((m) => {
@@ -633,7 +634,7 @@
         chave: p.chave, nome: p.nome, membroId: p.membroId || "", situacao: p.situacao, vinculo: p.vinculo || "",
         funcao: p.funcao || "", nivel: p.nivel || "", senioridade: p.senioridade || "", entrada: p.entrada || "",
         valor: s.valor > 0 ? s.valor : null, texto: s.texto || "", campo: s.campo || (ehEstagio(p.vinculo) ? "bolsa" : "salario"), fonte: s.fonte || "",
-        negocioId: card ? card.id : "", foraDoApp: !p.membro,
+        negocioId: card ? card.id : "", foraDoApp: !p.membro, membroEstagio: p.membro ? p.membro.estagio || "" : "",
       };
     });
   }
@@ -664,8 +665,134 @@
     return { id: linha.negocioId, campos, comentario, valor: v };
   }
 
+  /* ---------------- a planilha inteira editável e tirar da lista (22/12/2026) ---------------- */
+  /* Pedido do RH (Luciele): editar na planilha também o vínculo, a função, o nível e a entrada, e tirar dela quem não
+     deveria estar. O que tem campo no card do HR | CONTRATOS vai para o card (vínculo, função, entrada, salário ou bolsa);
+     a função e o nível vão também para o cadastro do membro, de onde as outras telas leem. O card não tem nível. */
+  const soFuncao = (t) => { const p = String(t || "").split("·").map((x) => x.trim()).filter(Boolean); return p.length > 1 ? p.slice(1).join(" · ") : p.join(""); };
+  /** A função nova no "Departamento e função" do Membros, sem perder o departamento: ("Comercial · SDR", "Closer") -> "Comercial · Closer" */
+  function trocarFuncao(original, nova) {
+    const n = texto(nova);
+    const partes = String(original || "").split("·").map((x) => x.trim()).filter(Boolean);
+    return partes.length > 1 && n ? partes[0] + " · " + n : n;
+  }
+  /** O que gravar quando o RH muda uma linha da planilha. novo = só o que mudou na tela: { vinculo, funcao, nivel,
+      entrada, salario }. o = { autor, hoje, opcoesVinculo } -> { erros, mudou: ["vínculo", ...], negocio: { id, campos,
+      comentario } | null, membro: { ...dados do Membros } | null }. Campo apagado não limpa nada. */
+  function planoLinhaSalarios(linha, novo, o) {
+    const erros = [], mudou = [], campos = {}, dados = {}, linhas = [];
+    const n = novo || {}, op = o || {};
+    const temCard = !!linha.negocioId, temMembro = !!linha.membroId;
+    const de = (v, vazio) => v || vazio || "não informado";
+    const semCard = (oque) => erros.push(linha.nome + ": sem card no HR | CONTRATOS, " + oque + " não tem onde ficar (ligue o card na aba Pessoas)");
+    let vinculo = linha.vinculo;
+    const vin = texto(n.vinculo);
+    if (vin && !mesmoTexto(vin, linha.vinculo)) {
+      const opcoes = op.opcoesVinculo && op.opcoesVinculo.length ? op.opcoesVinculo : VINCULOS;
+      const certa = opcoes.find((x) => mesmoTexto(x, vin));
+      if (!certa) erros.push(linha.nome + ": o vínculo \"" + vin + "\" não existe no HR | CONTRATOS");
+      else if (!temCard) semCard("o vínculo");
+      else {
+        campos[CAMPOS.vinculo] = certa; vinculo = certa; mudou.push("vínculo");
+        linhas.push("Vínculo: " + de(linha.vinculo) + " → " + certa + ".");
+        if (temMembro && contratoDoMembro(certa)) dados.contrato = contratoDoMembro(certa);
+      }
+    }
+    const fun = texto(n.funcao);
+    if (fun && !mesmoTexto(fun, soFuncao(linha.funcao))) {
+      if (!temCard && !temMembro) semCard("a função");
+      else {
+        if (temMembro) dados.funcao = trocarFuncao(linha.funcao, fun);
+        if (temCard) campos[CAMPOS.funcao] = fun;
+        mudou.push("função");
+        linhas.push("Função: " + de(soFuncao(linha.funcao), "não registrada") + " → " + fun + ".");
+      }
+    }
+    const niv = texto(n.nivel);
+    if (niv && !mesmoTexto(niv, linha.nivel)) {
+      if (!temMembro) erros.push(linha.nome + ": o nível fica no cadastro do app, e essa pessoa não está no app");
+      else { dados.nivel = niv; mudou.push("nível"); linhas.push("Nível (cadastro do app): " + de(linha.nivel) + " → " + niv + "."); }
+    }
+    if (texto(n.entrada)) {
+      const d = dia(n.entrada);
+      if (!d) erros.push(linha.nome + ": \"" + texto(n.entrada) + "\" não é uma data");
+      else if (d !== linha.entrada) {
+        if (!temCard) semCard("a data de entrada");
+        else { campos[CAMPOS.entrada] = d; mudou.push("entrada"); linhas.push("Data de entrada: " + de(fmt(linha.entrada)) + " → " + fmt(d) + "."); }
+      }
+    }
+    if (texto(n.salario)) {
+      const v = valorDinheiro(n.salario);
+      // o vínculo novo decide o campo: estágio grava a bolsa
+      const campo = mudou.indexOf("vínculo") >= 0 ? (ehEstagio(vinculo) ? "bolsa" : "salario") : linha.campo;
+      if (!(v > 0)) erros.push(linha.nome + ": \"" + texto(n.salario) + "\" não é um valor");
+      else if (!(linha.valor !== null && Math.abs(linha.valor - v) < 0.005 && linha.fonte === "card" && campo === linha.campo)) {
+        if (!temCard) semCard("o salário");
+        else {
+          if (campo === "bolsa") campos[CAMPOS.bolsa] = fmtReais(v, false) + " (" + maiuscula(porExtenso(v)) + ")";
+          else { campos[CAMPOS.salario] = fmtReais(v, false); campos[CAMPOS.salarioExtenso] = porExtenso(v); }
+          mudou.push(campo === "bolsa" ? "bolsa" : "salário");
+          linhas.push((campo === "bolsa" ? "Bolsa auxílio" : "Salário") + ": " + (linha.valor > 0 ? fmtReais(linha.valor) : linha.texto || "não informado") + " → " + fmtReais(v) + ".");
+        }
+      }
+    }
+    if (erros.length) return { erros, mudou: [], negocio: null, membro: null };
+    const negocio = temCard && Object.keys(campos).length ? {
+      id: linha.negocioId, campos,
+      comentario: ["[B]Planilha de salários atuais: dados atualizados pelo RH no app Gestão de Pessoas[/B]"].concat(linhas,
+        ["Conferência da planilha, não é uma movimentação. Reajustes e promoções: \"Registrar movimentação\".",
+          "Por " + ((op.autor && op.autor.nome) || "RH") + " em " + fmt(op.hoje) + "."]).join("\n"),
+    } : null;
+    return { erros, mudou, negocio, membro: Object.keys(dados).length ? dados : null };
+  }
+
+  /** As colunas finais do funil para onde o RH pode tirar alguém (Desligamentos, Banido, Processo Cancelado) */
+  const etapasParaTirar = (etapas) => (etapas || []).filter((e) => e.semantica === "F");
+  /** A coluna de desligamento: a final de saída com "deslig" no nome; sem ela, a primeira de saída */
+  function etapaDeSaida(etapas) {
+    const saidas = etapasParaTirar(etapas).filter((e) => tipoDaEtapa(e) === "saida");
+    return saidas.find((e) => /deslig/i.test(e.nome)) || saidas[0] || null;
+  }
+  const ROTULO_CADASTRO = { SUCCESS: "Encerrado", FAIL: "Arquivado" };
+  /** Tirar alguém da planilha. d = { etapa, saida, tipoSaida, motivoSaida, cadastro: "SUCCESS" | "FAIL" | "", observacao }
+      o = { etapas, autor, hoje } -> { erros, negocio: { id, estagio, campos, comentario } | null, membro: { estagio } | null,
+      comentarioMembro }. O card vai para a coluna escolhida (Desligamentos pede a data de saída, como todos os 131 cards
+      dela em 22/12/2026); o cadastro no app vai para Encerrado (saiu da empresa) ou Arquivado (não deveria estar no app). */
+  function planoTirarDaLista(linha, d, o) {
+    const erros = [], op = o || {}, x = d || {};
+    const quem = (op.autor && op.autor.nome) || "RH";
+    let negocio = null;
+    if (linha.negocioId) {
+      const e = etapasParaTirar(op.etapas).find((y) => y.id === x.etapa);
+      const saida = dia(x.saida);
+      if (!e) erros.push("Escolha a coluna do HR | CONTRATOS.");
+      else if (tipoDaEtapa(e) === "saida" && !saida) erros.push("Informe a data de saída.");
+      if (texto(x.saida) && !saida) erros.push("A data de saída não é uma data.");
+      if (saida && linha.entrada && saida < linha.entrada) erros.push("A data de saída é antes da entrada (" + fmt(linha.entrada) + ").");
+      if (e && !erros.length) {
+        const campos = {};
+        if (saida) campos[CAMPOS.saida] = saida;
+        if (texto(x.tipoSaida)) campos[CAMPOS.tipoSaida] = texto(x.tipoSaida);
+        if (texto(x.motivoSaida)) campos[CAMPOS.motivoSaida] = texto(x.motivoSaida);
+        const linhas = ["[B]Tirado da planilha de salários atuais pelo RH no app Gestão de Pessoas[/B]", "Card movido para \"" + e.nome + "\"."];
+        if (saida) linhas.push("Data de saída: " + fmt(saida) + ".");
+        const tm = [texto(x.tipoSaida), texto(x.motivoSaida)].filter(Boolean).join(" · ");
+        if (tm) linhas.push("Desligamento: " + tm + ".");
+        if (texto(x.observacao)) linhas.push("Observação: " + String(x.observacao).trim());
+        linhas.push("Por " + quem + " em " + fmt(op.hoje) + ".");
+        negocio = { id: linha.negocioId, estagio: e.id, campos, comentario: linhas.join("\n") };
+      }
+    }
+    const cadastro = ROTULO_CADASTRO[x.cadastro] ? x.cadastro : "";
+    if (!linha.negocioId && !(linha.membroId && cadastro)) erros.push("Essa pessoa não tem card no HR | CONTRATOS: escolha o que fazer com o cadastro no app.");
+    const membro = !erros.length && linha.membroId && cadastro && cadastro !== linha.membroEstagio ? { estagio: cadastro } : null;
+    const comentarioMembro = membro ? "Tirado da planilha de salários atuais por " + quem + " em " + fmt(op.hoje) + ": cadastro em " + ROTULO_CADASTRO[cadastro] + "." +
+      (texto(x.observacao) ? " Observação: " + String(x.observacao).trim() : "") : "";
+    return { erros, negocio: erros.length ? null : negocio, membro, comentarioMembro };
+  }
+
   return {
-    planilhaSalarios, linhasCsvSalarios, planoSalarioAtual,
+    planilhaSalarios, linhasCsvSalarios, planoSalarioAtual, planoLinhaSalarios, planoTirarDaLista, etapasParaTirar, etapaDeSaida, trocarFuncao, ROTULO_CADASTRO,
     CAMPOS, LISTAS, SELECT, VINCULOS, TIPOS, SITUACAO, MUDANCAS, ROTULO_MUDANCA, PADRAO_DO_TIPO, CAMPOS_REGISTRO, OUTRO_NIVEL,
     valorDinheiro, fmtReais, porExtenso, ehEstagio, contratoDoMembro, tipoDaEtapa, acharPorNome,
     lerPct, fmtPct, reajuste, aplicarPct, textoReajuste,

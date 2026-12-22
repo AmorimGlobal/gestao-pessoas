@@ -521,19 +521,40 @@
     if (!l.valor) return l.texto ? c.tag("Fora do formato: " + l.texto, "ambar") : c.tag("Não informado", "ambar");
     return l.fonte === "app" ? c.tag("Da última movimentação", "azul") : '<span class="muted" style="font-size:12px">HR | CONTRATOS</span>';
   }
-  /** A planilha. editavel: o RH digita o salário de quem tem card; sem card, o atalho para ligar ou criar */
+  /** O que a linha mostra hoje em cada coluna editável (a referência para saber o que o RH mudou) */
+  const inicialDaLinha = (l) => ({ vinculo: l.vinculo || "", funcao: dom.soFuncao(l.funcao), nivel: l.nivel || "", entrada: l.entrada || "", salario: valorCampo(l.valor) });
+  const opcoesCom = (lista, atual) => (atual && !lista.some((x) => norm(x) === norm(atual)) ? [atual].concat(lista) : lista);
+  /** A planilha. editavel (só o RH, 22/12/2026): vínculo, entrada e salário de quem tem card; função e nível de quem está
+      no app (a função também vai ao card); "Tirar" em cada linha. Sem card, o atalho para ligar ou criar. */
   function tabelaSalarios(linhas, editavel) {
     const dig = E().salDigitado || {};
-    return '<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Pessoa</th><th>Vínculo</th><th>Função · nível</th><th>Entrada</th><th class="n">' + (editavel ? "Salário atual (R$)" : "Salário atual") + "</th><th>Origem</th></tr></thead><tbody>" +
+    const dados = (E().mov && E().mov.dados) || {};
+    const vinculos = dados.opcoesVinculo && dados.opcoesVinculo.length ? dados.opcoesVinculo : M.VINCULOS;
+    const listaNiveis = niveis();
+    const attrs = (l, col, rot) => ' data-sal="' + esc(l.chave) + '" data-col="' + col + '" data-mudar="sal-digitar" aria-label="' + esc(rot + " de " + l.nome) + '"';
+    const valor = (l, col) => { const d = dig[l.chave] || {}; return d[col] !== undefined ? d[col] : inicialDaLinha(l)[col]; };
+    const select = (l, col, rot, opcoes, estilo) => { const v = valor(l, col);
+      return '<select class="entrada" style="' + estilo + '"' + attrs(l, col, rot) + '><option value="">—</option>' +
+        opcoesCom(opcoes, v).map((x) => '<option value="' + esc(x) + '"' + (norm(x) === norm(v) ? " selected" : "") + ">" + esc(x) + "</option>").join("") + "</select>"; };
+    const entrada = (l, col, rot, estilo, extra) => '<input class="entrada' + (col === "salario" ? " num" : "") + '" style="' + estilo + '"' + attrs(l, col, rot) + (extra || "") + ' value="' + esc(valor(l, col)) + '">';
+    return '<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Pessoa</th><th>Vínculo</th><th>Função · nível</th><th>Entrada</th><th class="n">' + (editavel ? "Salário atual (R$)" : "Salário atual") + "</th><th>Origem</th>" + (editavel ? "<th></th>" : "") + "</tr></thead><tbody>" +
       linhas.map((l) => {
         const bolsa = l.campo === "bolsa" ? ' <span class="muted" style="font-size:11.5px">bolsa</span>' : "";
-        let sal;
-        if (!editavel) sal = l.valor ? '<b class="num">' + esc(M.fmtReais(l.valor)) + "</b>" + bolsa : "—";
-        else if (!l.negocioId) sal = '<a href="#/movimentacoes/pessoa/' + esc(l.chave) + '">' + c.tag("Sem card: ligar", "ambar") + "</a>";
-        else sal = '<input class="entrada num" style="max-width:130px;text-align:right" inputmode="decimal" placeholder="0,00" aria-label="Salário atual de ' + esc(l.nome) + '" data-sal="' + esc(l.chave) + '" data-mudar="sal-digitar" value="' +
-          esc(dig[l.chave] !== undefined ? dig[l.chave] : valorCampo(l.valor)) + '">' + bolsa;
-        return "<tr><td>" + esc(l.nome) + (l.situacao !== "ativo" ? " " + c.tag(M.SITUACAO[l.situacao], COR_SITUACAO[l.situacao]) : "") + "</td><td>" + esc(l.vinculo || "—") + "</td><td>" +
-          esc([dom.soFuncao(l.funcao), l.nivel].filter(Boolean).join(" · ") || "—") + "</td><td>" + esc(l.entrada ? fmt(l.entrada) : "—") + '</td><td class="n">' + sal + "</td><td>" + origemSalario(l) + "</td></tr>";
+        const card = !!l.negocioId, noApp = !!l.membroId;
+        const pessoa = esc(l.nome) + (l.situacao !== "ativo" ? " " + c.tag(M.SITUACAO[l.situacao], COR_SITUACAO[l.situacao]) : "");
+        if (!editavel) {
+          const sal = l.valor ? '<b class="num">' + esc(M.fmtReais(l.valor)) + "</b>" + bolsa : "—";
+          return "<tr><td>" + pessoa + "</td><td>" + esc(l.vinculo || "—") + "</td><td>" + esc([dom.soFuncao(l.funcao), l.nivel].filter(Boolean).join(" · ") || "—") + "</td><td>" +
+            esc(l.entrada ? fmt(l.entrada) : "—") + '</td><td class="n">' + sal + "</td><td>" + origemSalario(l) + "</td></tr>";
+        }
+        const semCard = '<a href="#/movimentacoes/pessoa/' + esc(l.chave) + '">' + c.tag("Sem card: ligar", "ambar") + "</a>";
+        const vin = card ? select(l, "vinculo", "Vínculo", vinculos, "min-width:140px") : esc(l.vinculo || "—");
+        const fun = '<div style="display:grid;gap:6px;padding:6px 0">' + (card || noApp ? entrada(l, "funcao", "Função", "min-width:150px", ' placeholder="Função"') : esc(dom.soFuncao(l.funcao) || "—")) +
+          (noApp ? (listaNiveis.length ? select(l, "nivel", "Nível", listaNiveis, "min-width:150px") : entrada(l, "nivel", "Nível", "min-width:150px", ' placeholder="Nível"')) : "") + "</div>";
+        const ent = card ? entrada(l, "entrada", "Data de entrada", "max-width:150px", ' type="date"') : esc(l.entrada ? fmt(l.entrada) : "—");
+        const sal = card ? entrada(l, "salario", "Salário atual", "max-width:130px;text-align:right", ' inputmode="decimal" placeholder="0,00"') + bolsa : semCard;
+        return "<tr><td>" + pessoa + "</td><td>" + vin + "</td><td>" + fun + "</td><td>" + ent + '</td><td class="n">' + sal + "</td><td>" + origemSalario(l) +
+          '</td><td><button class="btn link peq" data-acao="sal-tirar" data-chave="' + esc(l.chave) + '" title="Tirar ' + esc(l.nome) + ' da planilha">' + icone("lixeira", 14) + " Tirar</button></td></tr>";
       }).join("") + "</tbody></table></div>";
   }
   function numerosSalarios(linhas) {
@@ -549,54 +570,136 @@
   }
   function abaSalarios(r) {
     const linhas = M.planilhaSalarios(r);
-    return '<div class="aviso-info" style="margin:4px 0 14px">Preencha o salário atual de cada pessoa e clique em <b>Salvar alterações</b>: o valor vai para o card do HR | CONTRATOS (no estágio, a bolsa auxílio). ' +
+    return '<div class="aviso-info" style="margin:4px 0 14px">Mude o que precisar e clique em <b>Salvar alterações</b>. Vínculo, função, data de entrada e salário vão para o card do HR | CONTRATOS (no estágio, a bolsa auxílio); ' +
+      "função e nível vão também para o cadastro do membro (o card não tem nível). <b>Tirar</b> move o card para Desligamentos (ou outra coluna final) e a pessoa sai da planilha. " +
       "O papel Financeiro da Configuração vê esta planilha em \"Salários atuais\", só para ler e exportar. Reajuste e promoção continuam em \"Registrar movimentação\", que guarda o histórico.</div>" +
       numerosSalarios(linhas) +
       '<div class="card" style="margin-top:16px"><h3>Salários atuais<span class="extra"><button class="btn peq" data-acao="sal-salvar">Salvar alterações</button> <button class="btn peq sec" data-acao="sal-exportar">' + icone("baixar", 13) + " Exportar para o Excel</button></span></h3>" +
       (linhas.length ? tabelaSalarios(linhas, true) : c.vazio("Ninguém ativo.")) + "</div>";
   }
-  ui.acoes["sal-digitar"] = function (el) { E().salDigitado = Object.assign({}, E().salDigitado, { [el.dataset.sal]: el.value }); };
+  ui.acoes["sal-digitar"] = function (el) {
+    const st = E();
+    st.salDigitado = st.salDigitado || {};
+    st.salDigitado[el.dataset.sal] = Object.assign({}, st.salDigitado[el.dataset.sal], { [el.dataset.col]: el.value });
+  };
   ui.acoes["sal-exportar"] = function () {
     const linhas = E().visao === "rh" ? M.planilhaSalarios(montado()) : ((E().salarios && E().salarios.linhas) || []);
     if (!linhas.length) { ui.avisar("Nada para exportar."); return; }
     exportarSalarios(linhas);
   };
+  const autorDaTela = () => { const st = E(); return { id: st.eu.id, nome: st.eu.nome + (st.verComo && st.euReal ? " (registrado por " + st.euReal.nome + ")" : "") }; };
+  /** O card no funil já lido, para a tela mostrar o valor novo sem ler o funil de novo */
+  const negocioLido = (id) => (((E().mov && E().mov.dados && E().mov.dados.negocios) || []).find((x) => String(x.ID) === String(id)) || null);
   ui.acoes["sal-salvar"] = function (el) {
     const st = E(), ctx = st.ctx;
     const linhas = M.planilhaSalarios(montado());
     const porChave = {};
     linhas.forEach((l) => { porChave[l.chave] = l; });
     // o que está na tela agora (o change só dispara ao sair do campo)
-    document.querySelectorAll("[data-sal]").forEach((i) => { st.salDigitado = Object.assign({}, st.salDigitado, { [i.dataset.sal]: i.value }); });
+    document.querySelectorAll("[data-sal][data-col]").forEach((i) => {
+      st.salDigitado = st.salDigitado || {};
+      st.salDigitado[i.dataset.sal] = Object.assign({}, st.salDigitado[i.dataset.sal], { [i.dataset.col]: i.value });
+    });
     const dig = st.salDigitado || {};
     const erros = [], planos = [];
-    const autor = { id: st.eu.id, nome: st.eu.nome + (st.verComo && st.euReal ? " (registrado por " + st.euReal.nome + ")" : "") };
+    const autor = autorDaTela();
+    const opcoesVinculo = (st.mov && st.mov.dados && st.mov.dados.opcoesVinculo) || [];
     Object.keys(dig).forEach((k) => {
-      const l = porChave[k], txt = String(dig[k] || "").trim();
-      if (!l || txt === valorCampo(l.valor)) return;
-      if (!txt) return; // apagar não limpa o card: o salário de quem tem contrato não fica vazio
-      const v = M.valorDinheiro(txt);
-      if (!(v > 0)) { erros.push(l.nome + ": \"" + txt + "\" não é um valor"); return; }
-      const p = M.planoSalarioAtual(l, txt, autor, ctx.hoje);
-      if (p) planos.push(Object.assign(p, { nome: l.nome, chave: k }));
+      const l = porChave[k];
+      if (!l) return;
+      const ini = inicialDaLinha(l), novo = {};
+      // só o que mudou; apagar não limpa o card nem o cadastro
+      Object.keys(dig[k]).forEach((col) => { const v = String(dig[k][col] || "").trim(); if (v && v !== String(ini[col] || "").trim()) novo[col] = v; });
+      if (!Object.keys(novo).length) return;
+      const p = M.planoLinhaSalarios(l, novo, { autor, hoje: ctx.hoje, opcoesVinculo });
+      if (p.erros.length) erros.push.apply(erros, p.erros);
+      else if (p.negocio || p.membro) planos.push(Object.assign(p, { nome: l.nome, chave: k, membroId: l.membroId }));
     });
     if (erros.length) { ui.avisar("Nada foi salvo. Corrija: " + erros.join("; ") + ".", "erro"); return; }
-    if (!planos.length) { ui.avisar("Nenhum salário mudou."); return; }
+    if (!planos.length) { ui.avisar("Nada mudou na planilha."); return; }
     const falhas = [];
     ui.salvar(el, async () => {
-      const negocios = (st.mov && st.mov.dados && st.mov.dados.negocios) || [];
       for (const p of planos) {
+        const feito = [];
         try {
-          await st.repo.atualizarNegocio(p.id, { campos: p.campos });
-          const n = negocios.find((x) => String(x.ID) === String(p.id));
-          if (n) Object.assign(n, p.campos);
+          if (p.negocio) {
+            await st.repo.atualizarNegocio(p.negocio.id, { campos: p.negocio.campos });
+            const n = negocioLido(p.negocio.id);
+            if (n) Object.assign(n, p.negocio.campos);
+            feito.push("card");
+            try { await st.repo.comentarNegocio(p.negocio.id, p.negocio.comentario); } catch (e) { console.warn("Comentário no card do contrato:", e); }
+          }
+          if (p.membro) await ui.atualizar("membros", p.membroId, p.membro);
           delete st.salDigitado[p.chave];
-          try { await st.repo.comentarNegocio(p.id, p.comentario); } catch (e) { console.warn("Comentário no card do contrato:", e); }
-        } catch (e) { falhas.push(p.nome + " (" + st.repo.mensagemErro(e) + ")"); }
+        } catch (e) {
+          falhas.push(p.nome + (feito.length ? " (o card foi salvo, o cadastro do app não: " : " (") + st.repo.mensagemErro(e) + ")");
+        }
       }
-      if (falhas.length === planos.length) throw new Error("nenhum card foi atualizado: " + falhas.join("; "));
-    }, { rotuloOcupado: "Salvando...", fechar: false, mensagem: plural(planos.length, "salário enviado", "salários enviados") + " ao HR | CONTRATOS." })
+      if (falhas.length === planos.length) throw new Error("nada foi salvo: " + falhas.join("; "));
+    }, { rotuloOcupado: "Salvando...", fechar: false, mensagem: plural(planos.length, "linha salva", "linhas salvas") + "." })
       .then((ok) => { if (ok && falhas.length) setTimeout(() => ui.avisar("Não foram salvos: " + falhas.join("; ") + ". O resto foi.", "erro"), 60); });
+  };
+
+  /* ---------------- tirar da planilha (22/12/2026): o card vai para Desligamentos ---------------- */
+  function linhaDaPlanilha(chave) { return M.planilhaSalarios(montado()).find((l) => l.chave === chave) || null; }
+  ui.acoes["sal-tirar"] = function (el) {
+    if (!ehRH()) return;
+    const st = E(), l = linhaDaPlanilha(el.dataset.chave);
+    if (!l) return;
+    const dados = (st.mov && st.mov.dados) || {};
+    const etapas = M.etapasParaTirar(dados.etapas), padrao = M.etapaDeSaida(dados.etapas);
+    let corpo = '<div id="form-sal-tirar">';
+    if (l.negocioId) {
+      corpo += '<p style="margin:0 0 12px">O card #' + esc(l.negocioId) + " do HR | CONTRATOS muda de coluna e <b>" + esc(l.nome) + "</b> sai da planilha de salários (continua em Movimentações, como saída). O card ganha um comentário com o que mudou.</p>" +
+        c.campo({ nome: "etapa", rotulo: "Coluna no HR | CONTRATOS", tipo: "escolha", opcoes: etapas.map((e) => ({ valor: e.id, rotulo: e.nome })), valor: padrao ? padrao.id : "",
+          ajuda: "Desligamentos: saiu da empresa. Processo Cancelado: não chegou a entrar." }) +
+        c.campo({ nome: "saida", rotulo: "Data de saída", tipo: "data", valor: st.ctx.hoje, ajuda: "Obrigatória em Desligamentos." }) +
+        c.campo({ nome: "tipoSaida", rotulo: "Tipo de desligamento", tipo: "lista", opcoes: dados.opcoesTipoSaida || [], opcional: true }) +
+        c.campo({ nome: "motivoSaida", rotulo: "Motivo do desligamento", tipo: "lista", opcoes: dados.opcoesMotivoSaida || [], opcional: true });
+    } else {
+      corpo += '<div class="aviso-atencao" style="margin:0 0 12px">' + esc(l.nome) + " não tem card no HR | CONTRATOS: só o cadastro no app muda.</div>";
+    }
+    if (l.membroId) {
+      corpo += c.campo({ nome: "cadastro", rotulo: "Cadastro no app", tipo: "escolha", valor: l.negocioId ? "SUCCESS" : "FAIL", opcoes: [
+        { valor: "SUCCESS", rotulo: "Encerrado: saiu da empresa" },
+        { valor: "FAIL", rotulo: "Arquivado: não deveria estar no app (conta genérica, repetido, prestador pontual)" },
+      ].concat(l.negocioId ? [{ valor: "", rotulo: "Deixar como está" }] : []),
+        ajuda: "Encerrado: se o usuário continuar ativo no Bitrix, a sincronização avisa o RH para conferir. Arquivado: a pessoa sai das equipes, pendências e avisos, e a sincronização não a traz de volta. Para desfazer: Minha equipe → Editar cadastro." });
+    }
+    corpo += c.campo({ nome: "observacao", rotulo: "Observação", tipo: "textoLongo", opcional: true, linhas: 2, ajuda: "Vai no comentário do card e do cadastro." }) + "</div>";
+    ui.abrirPainel({
+      titulo: "Tirar da planilha", sub: esc(l.nome) + (l.vinculo ? " · " + esc(l.vinculo) : ""), corpo,
+      rodape: '<button class="btn" data-acao="sal-tirar-confirmar" data-chave="' + esc(l.chave) + '">Tirar da planilha</button><button class="btn link" data-acao="fechar-painel">Cancelar</button>',
+    });
+  };
+  ui.acoes["sal-tirar-confirmar"] = function (el) {
+    if (!ehRH()) return;
+    const st = E(), l = linhaDaPlanilha(el.dataset.chave);
+    if (!l) { ui.erroNoPainel("Essa pessoa já não está na planilha."); return; }
+    const d = ui.lerForm(document.getElementById("form-sal-tirar"));
+    const plano = M.planoTirarDaLista(l, d, { etapas: ((st.mov && st.mov.dados) || {}).etapas, autor: autorDaTela(), hoje: st.ctx.hoje });
+    if (plano.erros.length) { ui.erroNoPainel(plano.erros.join(" ")); return; }
+    const avisos = [];
+    ui.salvar(el, async () => {
+      if (plano.negocio) {
+        await st.repo.atualizarNegocio(plano.negocio.id, { campos: plano.negocio.campos, estagio: plano.negocio.estagio });
+        const n = negocioLido(plano.negocio.id);
+        if (n) Object.assign(n, plano.negocio.campos, { STAGE_ID: plano.negocio.estagio });
+        try { await st.repo.comentarNegocio(plano.negocio.id, plano.negocio.comentario); } catch (e) { console.warn("Comentário no card do contrato:", e); }
+      }
+      if (plano.membro) {
+        try {
+          await ui.atualizar("membros", l.membroId, plano.membro);
+          try { await st.repo.comentar("membros", l.membroId, plano.comentarioMembro); } catch (e) { /* o comentário não impede */ }
+        } catch (e) {
+          // sem card, o cadastro era a única mudança: o erro vai para o painel
+          if (!plano.negocio) throw e;
+          avisos.push("o cadastro no app não mudou (" + st.repo.mensagemErro(e) + "): ajuste em Minha equipe → Editar cadastro");
+        }
+      }
+      if (st.salDigitado) delete st.salDigitado[l.chave];
+    }, { rotuloOcupado: "Tirando...", mensagem: l.nome + " saiu da planilha." + (plano.negocio ? " O card foi para a coluna nova no HR | CONTRATOS." : "") })
+      .then((ok) => { if (ok && avisos.length) setTimeout(() => ui.avisar("O card mudou, mas " + avisos.join("; ") + ".", "erro"), 60); });
   };
 
   /** #/salarios: a planilha do financeiro, só leitura, pelo servidor (o login do financeiro não lê o HR | CONTRATOS) */

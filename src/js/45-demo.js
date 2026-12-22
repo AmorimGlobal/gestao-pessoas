@@ -492,6 +492,8 @@
         { id: "C7:LOSE", nome: "Desligamentos", semantica: "F" }, { id: "C7:15", nome: "Banido", semantica: "F" }, { id: "C7:UC_OPWR3I", nome: "Processo Cancelado", semantica: "F" },
       ],
       opcoesVinculo: ["Menor Aprendiz", "Estágio Voluntário", "Estágio Profissional", "CLT", "Associado", "Sócio", "PJ"],
+      opcoesTipoSaida: ["Voluntário", "Involuntário"],
+      opcoesMotivoSaida: ["Outra Proposta Profissional", "Jornada Acadêmica", "Baixo Desempenho", "Inadequação Cultura", "Corte de Custos", "Motivações Pessoais"],
       negocios: [
         contrato("7001", "Ana Ribeiro", "C7:3", "2024-03-11", "Associado", { [K.salario]: "R$4.200,00", [K.extenso]: "quatro mil e duzentos reais" }),
         contrato("7002", "Bruno Teixeira", "C7:3", "2023-05-02", "PJ", { [K.salario]: "3800" }),
