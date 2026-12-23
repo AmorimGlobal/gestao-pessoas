@@ -378,9 +378,13 @@
       const nota = registrado && ob["al" + n + "Nota"] !== null && ob["al" + n + "Nota"] !== undefined ? Number(ob["al" + n + "Nota"]) : calc.notaDasLeituras(lidas.map((l) => l.leitura));
       const fora = lidas.filter((l) => l.leitura === "Fora do padrão").length;
       const patamar = calc.PATAMAR[senioridade] ? calc.PATAMAR[senioridade][a.fase] : undefined;
+      // registrada sem resultado (salva quando o membro ainda não tinha senioridade, 22/12/2026): a mesma regra, com o
+      // patamar de hoje, até a avaliação ser salva de novo
+      const salvo = registrado ? ob["al" + n + "Resultado"] || "" : "";
+      const resultado = salvo || calc.resultadoFase(nota, patamar, fora);
       return Object.assign(a, {
         registrado, dataRegistro: ob["al" + n + "Data"], nota, patamar, fora,
-        resultado: registrado ? ob["al" + n + "Resultado"] : calc.resultadoFase(nota, patamar, fora),
+        resultado, resultadoCalculado: registrado && !salvo && !!resultado,
         leituras: lFase, pendentesLeitura: lFase.filter((l) => !l.leitura).length,
         atrasado: !registrado && atrasou(ctx, a.data),
       });
@@ -703,8 +707,8 @@
       const m = infoMembro(ctx, m0);
       feedbacksDo(ctx, m.id).filter((f) => f.tipo === "Reconhecimento" && dentro(f.data)).forEach((f) => ev.push({ data: f.data, texto: "Feedback de reconhecimento para " + m.nome }));
       doMembro(ctx, "planos", m.id).filter((p) => p.estagio === "SUCCESS" && dentro(dataDe(p.atualizadoEm))).forEach((p) => ev.push({ data: dataDe(p.atualizadoEm), texto: "Plano de " + m.nome + " com resultados atingidos" }));
-      doMembro(ctx, "onboarding", m.id).forEach((ob) => [1, 2, 3].forEach((n) => {
-        if (ob["al" + n + "Resultado"] === "Dentro do esperado" && dentro(ob["al" + n + "Data"])) ev.push({ data: ob["al" + n + "Data"], texto: "Fase do onboarding de " + m.nome + " dentro do esperado" });
+      doMembro(ctx, "onboarding", m.id).forEach((ob) => statusOnboarding(ctx, ob).alinhamentos.forEach((a) => {
+        if (a.registrado && a.resultado === "Dentro do esperado" && dentro(a.dataRegistro)) ev.push({ data: a.dataRegistro, texto: "Fase do onboarding de " + m.nome + " dentro do esperado" });
       }));
     });
     vagasDe(ctx, uid).filter((v) => v.fechada && dentro(v.fechadaEm)).forEach((v) => ev.push({ data: v.fechadaEm, texto: "Vaga fechada: " + v.titulo }));

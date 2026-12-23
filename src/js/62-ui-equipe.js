@@ -171,7 +171,8 @@
     (ctx.idx.porMembro.onboarding[m.id] || []).forEach((o) => {
       if (o.ingresso) ev.push({ data: o.ingresso, cor: "var(--azul)", o: "Dia 1 do onboarding", r: "Embarcação Amorim", rota: "#/onboarding/" + o.id });
       if (o.fichaEnviadaEm) ev.push({ data: String(o.fichaEnviadaEm).slice(0, 10), cor: "var(--azul)", o: "Ficha do onboarding enviada ao membro", r: "", rota: "#/onboarding/" + o.id });
-      [1, 2, 3].forEach((n) => { if (o["al" + n + "Data"]) ev.push({ data: o["al" + n + "Data"], cor: "var(--azul)", o: "Avaliação do " + n + "º mês do onboarding", r: o["al" + n + "Resultado"] || "", rota: "#/onboarding/" + o.id }); });
+      const al = dom.statusOnboarding(ctx, o).alinhamentos;
+      [1, 2, 3].forEach((n) => { if (o["al" + n + "Data"]) ev.push({ data: o["al" + n + "Data"], cor: "var(--azul)", o: "Avaliação do " + n + "º mês do onboarding", r: o["al" + n + "Resultado"] || (al[n - 1] && al[n - 1].resultado) || "", rota: "#/onboarding/" + o.id }); });
     });
     (ctx.idx.porMembro.encerramentos[m.id] || []).forEach((e) => ev.push({ data: String(e.criadoEm).slice(0, 10), cor: "var(--vermelho)", o: "Solicitação de encerramento de contrato", r: e.estagioNome, rota: "#/offboarding/encerramento/" + e.id }));
     (ctx.idx.porMembro.leituras[m.id] || []).filter((l) => l.lidaEm).forEach((l) => ev.push({ data: l.lidaEm, cor: "var(--suave)", o: "Leitura da entrega \"" + l.titulo + "\"", r: l.leitura, rota: "#/desempenho/leitura/" + l.id }));

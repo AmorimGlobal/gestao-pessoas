@@ -76,7 +76,7 @@
         const m = dom.infoMembro(ctx, s.membro || {});
         const ficha = !s.fichaOk ? c.tag("Falta preencher", s.fichaAtrasada ? "vermelho" : "ambar") : s.fichaEnviada ? c.tag("Enviada", "verde") : c.tag("Não enviada", "ambar");
         const mes = (a) => '<span class="nota-mini"><b>' + (a.nota === null ? "—" : a.nota) + (a.patamar !== undefined ? ' <span class="muted" style="font-weight:400;font-size:11.5px">/ ' + a.patamar + "</span>" : "") + "</b>" +
-          (a.resultado ? c.tag((a.registrado ? "" : "Prévia: ") + a.resultado, COR_RESULTADO[a.resultado]) : '<span class="muted" style="font-size:11.5px">' + (a.registrado ? "sem nota" : "até " + calc.fmtData(a.data)) + "</span>") + "</span>";
+          (a.resultado ? c.tag((a.registrado ? "" : "Prévia: ") + a.resultado, COR_RESULTADO[a.resultado]) : '<span class="muted" style="font-size:11.5px">' + (!a.registrado ? "até " + calc.fmtData(a.data) : a.nota !== null && a.patamar === undefined ? "sem senioridade" : "sem nota") + "</span>") + "</span>";
         const fim = emAndamento ? (s.proximo ? esc(s.proximo.rotulo) + "<br>" + c.prazo(s.proximo.data) : "—") : (s.item.continuidade ? c.tag(s.item.continuidade, s.item.continuidade === "Continuidade confirmada" ? "verde" : "ambar") : "—");
         const acompanha = dom.acompanhantesDo(ctx, s.item).indexOf(String(E().eu.id)) >= 0 ? " · você acompanha" : "";
         return '<tr class="clicavel" data-rota="#/onboarding/' + esc(s.item.id) + '"><td>' + c.pessoa(m, (s.dia > 0 ? "Dia " + Math.min(s.dia, 90) + " de 90 · " + esc(s.fase) : "começa em " + calc.fmtData(s.ingresso)) + acompanha, 30) + "</td><td>" + ficha + "</td>" +
@@ -399,7 +399,8 @@
     alvo.innerHTML = '<div><div class="muted" style="font-size:12px">Nota do mês</div><div class="num">' + (nota === null ? "—" : nota) + "</div></div>" +
       '<div><div class="muted" style="font-size:12px">Patamar</div><div class="num">' + (patamar === undefined ? "—" : patamar) + "</div></div>" +
       '<div><div class="muted" style="font-size:12px">Resultado</div><div style="margin-top:6px">' + (res ? c.tag(res, COR_RESULTADO[res]) : "—") + "</div></div>" +
-      '<div class="muted" style="font-size:11.5px;flex-basis:100%">A nota é a média da régua. O resultado compara a nota com o patamar da senioridade (especificação 3.2), até o RH enviar a fórmula final.</div>';
+      '<div class="muted" style="font-size:11.5px;flex-basis:100%">A nota é a média da régua. O resultado compara a nota com o patamar da senioridade (especificação 3.2), até o RH enviar a fórmula final.</div>' +
+      (patamar === undefined ? '<div class="aviso-atencao" style="flex-basis:100%;font-size:12.5px">O membro está sem senioridade (na Ficha do onboarding ou no cadastro), então não há patamar e o resultado fica em branco. Preencha a senioridade para o app mostrar se está dentro, em atenção ou abaixo do esperado.</div>' : "");
   }
   ui.acoes["registrar-alinhamento"] = function (el) {
     const ctx = E().ctx;

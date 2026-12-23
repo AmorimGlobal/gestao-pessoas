@@ -105,6 +105,27 @@ test("Onboarding da Daniela: dia 43, Ancoragem 85 contra patamar 60, Alinhamento
   assert.equal(g.prazoFicha, "2026-10-05");
 });
 
+test("Onboarding: avaliação salva sem senioridade ganha o resultado quando a senioridade chega (22/12/2026)", () => {
+  const ctx = contexto("3");
+  const ob = dom.onboardingDo(ctx, "3");
+  const m = ctx.idx.membro[ob.membroId];
+  // salva sem resultado (o membro estava sem senioridade), como as de Pietra, Raquel e Stephanie no portal
+  ob.al1Resultado = "";
+  const sen = { ob: ob.senioridade, m: m.senioridade };
+  ob.senioridade = ""; m.senioridade = "";
+  let a = dom.statusOnboarding(ctx, ob).alinhamentos[0];
+  assert.deepEqual([a.registrado, a.nota, a.patamar, a.resultado], [true, 85, undefined, null]);
+  // a senioridade entra depois, só no cadastro do membro: o resultado aparece pela mesma regra
+  m.senioridade = "Júnior";
+  a = dom.statusOnboarding(ctx, ob).alinhamentos[0];
+  assert.deepEqual([a.patamar, a.resultado, a.resultadoCalculado], [60, "Dentro do esperado", true]);
+  // o que foi gravado vale
+  ob.al1Resultado = "Atenção";
+  a = dom.statusOnboarding(ctx, ob).alinhamentos[0];
+  assert.deepEqual([a.resultado, a.resultadoCalculado], ["Atenção", false]);
+  ob.senioridade = sen.ob; m.senioridade = sen.m;
+});
+
 test("Plano do Eduardo: dia 39 de 60, término 29/10", () => {
   const ctx = contexto("3");
   const s = dom.statusPlano(ctx, dom.planoAtivoDo(ctx, "4"));
